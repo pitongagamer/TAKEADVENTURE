@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <title>TAKE ADVENTURE</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="game-wrapper">
+    <canvas id="gameCanvas" width="960" height="540"></canvas>
+
+    <!-- 1. TELA INICIAL (TITLE SCREEN) -->
+    <div id="title-screen" class="overlay">
+      <div class="title-bg-effect"></div>
+      <div class="logo-box">
+        <div class="logo-tag">ARCADE EDITION 16-BIT</div>
+        <h1 class="main-logo">TAKE<br><span>ADVENTURE</span></h1>
+        <p class="logo-sub">- VERSION 1.0</p>
+      </div>
+
+      <div class="main-menu" id="main-menu">
+        <button class="menu-item active" data-action="1p">▶ NEW GAME (1P)</button>
+        <button class="menu-item" data-action="2p">▶ MULTIPLAYER (SOCKET.IO)</button>
+        <button class="menu-item" data-action="config">▶ CONFIG</button>
+      </div>
+
+      <div class="title-footer">
+        <span id="load-status">CARREGANDO ASSETS...</span>
+        <span>© 2026 TAKE ADVENTURE - SNES / CREATED BY LUCAS VALARIO  </span>
+      </div>
+    </div>
+
+    <!-- 2. TELA DE CONFIGURAÇÕES -->
+    <div id="config-screen" class="overlay hidden">
+      <div class="arcade-header">
+        <h1>CONFIGURAÇÕES</h1>
+        <p class="subtitle">AJUSTES DO ARCADE E CONTROLES</p>
+      </div>
+
+      <div class="config-panel">
+        <div class="config-row">
+          <span>EFEITOS SONOROS (SFX):</span>
+          <button id="cfg-sfx" class="cfg-toggle">LIGADO</button>
+        </div>
+        <div class="config-row">
+          <span>DIFICULDADE:</span>
+          <button id="cfg-diff" class="cfg-toggle">NORMAL</button>
+        </div>
+        <div class="config-row">
+          <span>CONTROLES TOUCH (MOBILE):</span>
+          <button id="cfg-touch" class="cfg-toggle">AUTO</button>
+        </div>
+        <div class="controls-box">
+          <p><b>PLAYER 1 (PC):</b> WASD = Mover | J = Soco | K = Pulo | L = Especial | E = Entrar</p>
+          <p><b>PLAYER 2..5 (SOCKET.IO):</b> WASD ou Setas = Mover | J/1 = Soco | K/2 = Pulo | L/3 = Especial</p>
+        </div>
+      </div>
+
+      <button id="btn-back-title" class="arcade-btn primary">VOLTAR AO MENU</button>
+    </div>
+
+    <!-- 3. TELA DE SELEÇÃO DE PERSONAGENS / PAREAMENTO -->
+    <div id="select-screen" class="overlay hidden">
+      <div class="arcade-header">
+        <h1 id="select-title">ESCOLHA SEU PERSONAGEM</h1>
+        <p class="subtitle" id="select-subtitle">PLAYER 1 — SELECIONE O HERÓI PARA A FASE 1</p>
+      </div>
+
+      <div id="mp-lobby-bar" class="mp-lobby-bar hidden">
+        <div class="mp-room-row">
+          <label for="mp-server-input">SERVIDOR:</label>
+          <input id="mp-server-input" type="text" value="http://localhost:3001" />
+          <label for="mp-room-input">SALA:</label>
+          <input id="mp-room-input" type="text" value="SANTANDER01" maxlength="12" />
+          <button id="btn-mp-connect" type="button" class="arcade-btn secondary">PAREAR SALA</button>
+        </div>
+        <div id="mp-status-text" class="mp-status">AGUARDANDO PAREAMENTO...</div>
+        <div id="mp-lobby-details" class="mp-lobby-details">SALA SANTANDER01 • JOGADORES: 0/5 • ANFITRIÃO: P1</div>
+        <div class="mp-lobby-actions">
+          <button id="btn-mp-ready" type="button" class="arcade-btn primary">ESTOU PRONTO</button>
+          <button id="btn-mp-host-start" type="button" class="arcade-btn primary hidden">INICIAR PARTIDA (P1)</button>
+        </div>
+      </div>
+
+      <div class="char-grid" id="char-grid"></div>
+
+      <div class="action-bar">
+        <button id="btn-back-from-select" class="arcade-btn secondary">◀ VOLTAR</button>
+        <button id="btn-start-fight" class="arcade-btn primary">INICIAR FASE 1 ▶</button>
+      </div>
+    </div>
+
+    <!-- 4. TELA DE GAME OVER / VITÓRIA -->
+    <div id="end-screen" class="overlay hidden">
+      <h1 id="end-title">STAGE CLEAR!</h1>
+      <p id="end-subtitle">Você liberou a entrada da Agência Santander!</p>
+      <p id="end-score">PONTUAÇÃO: 000000</p>
+      <button id="btn-restart" class="arcade-btn primary">MENU PRINCIPAL</button>
+    </div>
+
+    <!-- CONTROLES TOUCH PARA ANDROID E IPHONE -->
+    <div id="touch-controls" class="enabled">
+      <div class="dpad" id="dpad">
+        <button class="dpad-btn up" data-key="KeyW">▲</button>
+        <button class="dpad-btn down" data-key="KeyS">▼</button>
+        <button class="dpad-btn left" data-key="KeyA">◀</button>
+        <button class="dpad-btn right" data-key="KeyD">▶</button>
+      </div>
+
+      <div class="action-pad">
+        <button class="act-btn interact hidden" id="btn-touch-enter" data-key="KeyE">ENTRAR</button>
+        <button class="act-btn special" data-key="KeyL">ESP</button>
+        <button class="act-btn jump" data-key="KeyK">PULO</button>
+        <button class="act-btn attack" data-key="KeyJ">SOCO</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const host = window.location.hostname || 'localhost';
+      window.SOCKET_IO_URL = window.SOCKET_IO_URL || `http://${host}:3001`;
+      const serverInput = document.getElementById('mp-server-input');
+      if (serverInput) {
+        serverInput.value = window.SOCKET_IO_URL;
+      }
+    })();
+  </script>
+  <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
