@@ -612,7 +612,7 @@ let nextSelectSlot = 1;
 const SocketMP = {
   socket: null,
   connected: false,
-  serverUrl: window.SOCKET_IO_URL || `http://${window.location.hostname || 'localhost'}:3001`,
+  serverUrl: window.SOCKET_IO_URL || 'https://takeadventure.onrender.com',
   roomId: 'SANTANDER01',
   mySlot: 1,
   myId: null,
@@ -929,7 +929,7 @@ const SocketMP = {
 
     const serverInput = document.getElementById('mp-server-input');
     const roomInput = document.getElementById('mp-room-input');
-    const defaultHostUrl = `http://${window.location.hostname || 'localhost'}:3001`;
+    const defaultHostUrl = 'https://takeadventure.onrender.com';
     const nextUrl = (serverInput && serverInput.value.trim()) || this.serverUrl || defaultHostUrl;
     const nextRoom = (roomInput && roomInput.value.trim().toUpperCase()) || 'SANTANDER01';
 

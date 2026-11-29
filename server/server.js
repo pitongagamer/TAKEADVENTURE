@@ -1,10 +1,25 @@
 const express = require('express');
 const http = require('http');
 const cors = require('cors');
+const path = require('path');
 const { Server } = require('socket.io');
 
 const app = express();
 app.use(cors());
+
+// Disponibiliza o jogo na raiz do repositorio, sem expor a pasta do servidor.
+const gameRoot = path.resolve(__dirname, '..');
+app.use((req, res, next) => {
+  let pathname;
+  try { pathname = decodeURIComponent(req.path).replace(/\\/g, '/'); }
+  catch { return res.sendStatus(400); }
+  const parts = pathname.split('/');
+  if (parts.some(part => /^(server|node_modules)$/i.test(part) || part.startsWith('.'))) {
+    return res.sendStatus(404);
+  }
+  next();
+});
+app.use(express.static(gameRoot, { dotfiles: 'ignore', index: 'index.html' }));
 
 const server = http.createServer(app);
 const io = new Server(server, {
