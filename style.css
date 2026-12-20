@@ -462,3 +462,37 @@ body {
 #room-directory button:disabled{color:#ccc}
 #exit-room{position:fixed;top:2px;right:4px;z-index:40;font-size:12px;padding:6px}
 @media(pointer:coarse){#exit-room{right:auto;left:2px;top:42%}}
+#end-screen,#title-screen{justify-content:safe center;touch-action:pan-y}
+#end-screen>* ,#title-screen>*{flex-shrink:0}
+#end-screen{gap:10px;font:600 16px/1.3 system-ui,sans-serif}
+#end-screen h1,#end-screen p{margin:0}
+#end-screen h1{font:bold clamp(20px,4vw,34px) monospace;color:#ffcd33}
+#end-score{color:#62ffd2;font:bold clamp(15px,3vw,22px) monospace;white-space:pre-wrap}
+#results{width:min(570px,94vw);padding:12px;border:1px solid #4980a2;border-radius:12px;background:#0b142b}
+#team-form:not([hidden]),#rank-modes{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px}
+#team{user-select:text;-webkit-user-select:text;touch-action:auto;font:16px system-ui;padding:9px;width:180px;border:2px solid #63d5ff;border-radius:5px}
+#rank-note,#rank-source{display:block;font:14px system-ui;color:#abc9e0;padding:5px}
+#rank-modes button,#retry-load{font:bold 14px system-ui;background:#1f3259;color:white;border:0;padding:10px 15px;border-radius:6px}
+#rank-modes [aria-pressed=true]{color:#071628;background:#64edc7}
+#results table{width:100%;font-variant-numeric:tabular-nums;font-size:clamp(13px,3vw,16px);border-collapse:collapse;margin-top:8px}
+#results td,#results th{padding:6px 2px;border-bottom:1px solid #263957}
+#results th{color:#ffc644;font-size:12px}
+#results td:nth-child(2){overflow-wrap:anywhere;max-width:30vw}
+#results td:last-child{white-space:nowrap}
+.mine{color:#65ffdb;background:#103948}
+@media(pointer:coarse){
+ .action-pad{top:auto;bottom:calc(15px + env(safe-area-inset-bottom));gap:3px}
+ #gameCanvas{image-rendering:auto}
+ .overlay{touch-action:pan-y}
+ .act-btn.interact{position:absolute;bottom:70px;right:0}
+}
+@media(max-height:520px){
+ #title-screen{gap:7px;padding-block:8px}
+ #title-screen .main-logo{font-size:26px;margin:3px}
+ #title-screen .logo-sub,#title-screen .logo-tag{font-size:9px;margin:2px}
+ #title-screen .main-menu{gap:5px}
+ #title-screen .menu-item{padding:8px;font-size:12px}
+ #title-screen .title-footer{font-size:9px}
+ #title-music-vol-control-box{margin:0!important;padding:4px!important}
+ #end-screen{justify-content:flex-start}
+}

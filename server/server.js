@@ -19,6 +19,7 @@ app.use((req, res, next) => {
   }
   next();
 });
+app.use('/assets/mobile',express.static(path.join(gameRoot,'assets/mobile'),{maxAge:'7d'}));
 app.use(express.static(gameRoot, { dotfiles: 'ignore', index: 'index.html' }));
 
 const server = http.createServer(app);
@@ -248,6 +249,31 @@ function normalizeEnemyStateForClient(en) {
   };
 }
 
+const boards = {solo:[],multi:[]};
+function teamName(value){
+  return typeof value==='string' ? value.trim().replace(/\s+/g,' ').slice(0,24) : '';
+}
+function recordResult(entry) {
+  const list = boards[entry.mode];
+  const existing=list.find(v=>v.id===entry.id);
+  if(existing)return existing;
+  list.push(entry);
+  list.sort((a,b)=>b.score-a.score || a.ms-b.ms);
+  if(list.length>10)list.length=10;
+  return entry;
+}
+app.get('/ranking/:mode',(req,res)=>{
+  const mode=req.params.mode;
+  if(mode!=='solo'&&mode!=='multi')return res.sendStatus(404);
+  res.set('Cache-Control','no-store').json(boards[mode]);
+});
+app.post('/ranking/solo',express.json({limit:'1kb'}),(req,res)=>{
+  const {id,score,ms,name}=req.body||{};
+  if(!teamName(name)||typeof id!=='string'||!/^[-a-z0-9]{5,64}$/.test(id)||
+     !Number.isSafeInteger(score)||score<1||score>1000000||!Number.isSafeInteger(ms)||ms<1||ms>86400000)
+      return res.sendStatus(400);
+  res.json(recordResult({mode:'solo',id,score,ms,name:teamName(name)}));
+});
 const rooms = new Map();
 const {randomUUID} = require('node:crypto');
 app.get('/rooms-online', (req,res) => {
@@ -636,11 +662,11 @@ setInterval(() => {
       if (!room.seats.size) rooms.delete(room.id);
       return;
     }
-    if (!room.started) return;
+    if (!room.started || room.result) return;
     const dtMs = Math.min(250, Math.max(10, now - (room.lastServerStepTime || now)));
     room.lastServerStepTime = now;
 
-    room.matchElapsedMs += dtMs;
+    room.matchElapsedMs = now-room.startTime;
     room.iupiTimerMs += dtMs;
     if (room.iupiTimerMs >= 60000) {
       room.iupiTimerMs -= 60000;
@@ -668,6 +694,24 @@ io.on('connection', (socket) => {
   let currentRoomId = null;
 
   let seatId = randomUUID(), seat = randomUUID(), finished = false;
+  socket.on('reach_door',()=>{
+    const room=rooms.get(currentRoomId);
+    if(!room?.started || room.result || !room.stageState.santanderUnlocked) return;
+    if(!Object.values(room.playerStates).some(p=>p.lives>0 && Math.abs(p.x-DOOR_X)<=155 && p.y<=460))return;
+    room.result={id:room.edition,mode:'multi',score:room.stageState.score,ms:Math.max(1,Date.now()-room.startTime)};
+    room.seats.clear();
+    io.to(room.id).emit('team_finish',room.result);
+  });
+  socket.on('save_team',(name,ack)=>{
+    const room=rooms.get(currentRoomId);
+    if(typeof ack!=='function')return;
+    if(!room?.result || room.hostId!==socket.id || !teamName(name))return ack(null);
+    if(!room.entry){
+      room.entry=recordResult({...room.result,name:teamName(name)});
+      io.to(room.id).emit('team_ranked',room.entry);
+    }
+    ack(room.entry);
+  });
   socket.on('finish_room', () => {finished = true;});
   socket.on('join_room', ({roomId,intent,ticket}) => {
     let cleanRoom = String(roomId || '').trim();
@@ -679,6 +723,7 @@ io.on('connection', (socket) => {
       return socket.emit('room_error','SALA NÃO ENCONTRADA. ATUALIZE A LISTA.');
     }
     const room = getOrCreateRoom(cleanRoom);
+    if(room.result)return socket.emit('room_error','PARTIDA ENCERRADA.');
     const saved = room.seats.get(ticket);
     if (room.started && (!saved || saved.until<=Date.now())) return socket.emit('room_error','PARTIDA EM ANDAMENTO OU PRAZO DE RETORNO ENCERRADO.');
     finished=false;
@@ -748,7 +793,7 @@ io.on('connection', (socket) => {
     });
     broadcastLobbyState(room);
     if (saved) {
-      socket.emit('resume_match',{players:room.players,stage:room.stageState,states:room.playerStates,pickups:room.pickups,bombs:room.bombs});
+      socket.emit('resume_match',{elapsed:Date.now()-room.startTime,players:room.players,stage:room.stageState,states:room.playerStates,pickups:room.pickups,bombs:room.bombs});
       broadcastEnemiesState(room);
     }
   });
@@ -850,6 +895,7 @@ io.on('connection', (socket) => {
     room.activeCutscene = null;
     room.playerStates = {};
     room.matchElapsedMs = 0;
+    room.startTime = Date.now();
     room.lastTickTime = Date.now();
     room.lastServerStepTime = Date.now();
     room.iupiTimerMs = 0;
@@ -1030,7 +1076,7 @@ io.on('connection', (socket) => {
     if (!currentRoomId || !rooms.has(currentRoomId)) return;
     const room = rooms.get(currentRoomId);
     const player=room.players.find(p=>p.id===socket.id);
-    if (room.started && player && !finished) {
+    if (room.started && player && !finished && !room.result) {
       room.seats.set(seatId,{seat,player,state:room.playerStates[socket.id],until:Date.now()+300000});
     }
     room.players = room.players.filter((p) => p.id !== socket.id);

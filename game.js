@@ -1,5 +1,13 @@
 const canvas = document.getElementById('gameCanvas');
-const ctx = canvas.getContext('2d');
+const ctx = canvas.getContext('2d',{alpha:false});
+const lite = location.search === '?leve=1' || navigator.maxTouchPoints > 0 || matchMedia('(pointer: coarse)').matches;
+const VIEW_W=960, VIEW_H=540;
+if(lite){
+  canvas.width=720;canvas.height=405;
+  ctx.setTransform(.75,0,0,.75,0,0);
+}
+const byId = id => document.getElementById(id);
+const assetPath = lite ? 'assets/mobile/' : 'assets/';
 ctx.imageSmoothingEnabled = false;
 
 // ==========================================
@@ -87,12 +95,12 @@ const MusicFX = {
   init() {
     if (!this.intro) {
       this.intro = new Audio();
-      this.intro.loop = true;
+      this.intro.loop = true;this.intro.preload='none';
       this.loadWithFallback(this.intro, ['assets/intro.m4a']);
     }
     if (!this.stage) {
       this.stage = new Audio();
-      this.stage.loop = true;
+      this.stage.loop = true;this.stage.preload='none';
       this.loadWithFallback(this.stage, ['assets/matuto.mp3']);
     }
     this.applyVolume();
@@ -346,13 +354,13 @@ const Assets = {
 const ASSET_MANIFEST = [
   'take_sheet','pedro_sheet','lucao_sheet','plinio_sheet','rochinha_sheet',
   'iupi','capangas','bosses'
-].map(key => ({key, candidates: ['assets/' + key + '.webp']}));
+].map(key => ({key, candidates: [assetPath + key + '.webp']}));
 const requested = new Set();
 function preloadStreet(index) {
   for (let i = Math.max(0,index-1); i < Math.min(index+3,BG_COUNT); i++) {
     if (requested.has(i)) continue;
     requested.add(i);
-    loadCandidateSequence({key:'bg_'+i,candidates:['assets/bg'+(i+1)+'.webp']});
+    loadCandidateSequence({key:'bg_'+i,candidates:[assetPath+'bg'+(i+1)+'.webp']});
   }
 }
 
@@ -394,9 +402,10 @@ const heroFrames = {"lucao_sheet":{"idle":[[29,12,100,168],[155,12,101,168]] ,
 "attack":[[353,320,115,129],[499,321,161,128],[669,321,130,128],[846,321,123,128],[1016,320,141,129]] ,
 "hurt":[[44,457,104,121],[194,456,124,122],[346,452,129,126]] ,
 "special":[[302,593,198,127],[520,593,211,127],[747,592,240,127],[1020,592,245,127]]}};
-function buildHeroMap(key) {
+function buildHeroMap(key,img) {
+  const width=key==='plinio_sheet'?2172:1774, height=key==='plinio_sheet'?724:887;
   return Object.fromEntries(Object.entries(heroFrames[key]).map(([pose,boxes])=>[pose,
-    boxes.map(([x,y,w,h])=>({x,y,w,h}))]));
+    boxes.map(([x,y,w,h])=>normBox(img,x/width,y/height,w/width,h/height))]));
 }
 
 function buildCapangasMap(img) {
@@ -423,8 +432,14 @@ function buildBossesMap(img) {
   });
 }
 function loadCandidateSequence(item, idx = 0) {
-  if (idx >= item.candidates.length) return;
+  if (idx >= item.candidates.length) {
+    failedImages.set(item.key,item);
+    byId('retry-load').hidden=false;
+    byId('load-status').textContent='FALHA AO CARREGAR • TENTE NOVAMENTE';
+    return;
+  }
   const img = new Image();
+  img.decoding='async';
   img.onload = () => {
     Assets.loadedCount++;
     if (item.key.startsWith('bg_')) {
@@ -445,14 +460,17 @@ function loadCandidateSequence(item, idx = 0) {
       Assets.bossMap = buildBossesMap(img);
     } else {
       Assets.sheets[item.key] = img;
-      Assets.animations[item.key] = buildHeroMap(item.key);
+      Assets.animations[item.key] = buildHeroMap(item.key,img);
     }
 
     const st = document.getElementById('load-status');
-    if (st) st.textContent = `RECURSOS CARREGADOS: ${Assets.loadedCount}/${Assets.totalTargets}`;
-    if (!item.key.startsWith("bg_")) renderCharCards();
+    if (st && !failedImages.size) st.textContent = readyToPlay() ? (lite?'MODO LEVE • PRONTO':'PRONTO PARA JOGAR') : 'CARREGANDO '+Assets.loadedCount+'/'+loadGoal;
+    if (!item.key.startsWith('bg_') && !byId('select-screen').classList.contains('hidden')) renderCharCards();
   };
-  img.onerror = () => loadCandidateSequence(item, idx + 1);
+  img.onerror = () => {
+    if(idx===0) item.candidates.push(item.candidates[0]+'?retry=1',item.candidates[0]+'?retry=2');
+    setTimeout(()=>loadCandidateSequence(item,idx+1),400*(idx+1));
+  };
   img.src = encodeURI(item.candidates[idx]);
 }
 
@@ -532,8 +550,8 @@ function ensureAudioAndMobileControls() {
 
   const actionButtons = Array.from(document.querySelectorAll('#touch-controls [data-key="KeyK"], #touch-controls [data-key="KeyJ"], #touch-controls [data-key="KeyL"], .touch-action, .btn-jump, .btn-attack, .btn-special'));
   actionButtons.forEach((btn) => {
-    btn.style.minWidth = '68px';
-    btn.style.minHeight = '68px';
+    btn.style.minWidth = lite?'50px':'68px';
+    btn.style.minHeight = lite?'50px':'68px';
     btn.style.margin = '4px';
     btn.style.fontSize = '10px';
   });
@@ -698,12 +716,23 @@ const SocketMP = {
         if (typeof h1 === 'number') p2HeroIdx = h1;
       }
 
+      if(currentResult?.mode==='multi' && this.isHost && !byId('end-screen').classList.contains('hidden') && !currentResult.saved){
+        byId('team-form').hidden=false;
+        byId('rank-note').textContent='Você é o anfitrião. Registre o nome do time.';
+      }
       this.updateLobbyUI(roomId, playerCount, maxPlayers);
       renderCharCards();
     });
 
-    sock.on('resume_match', ({players, stage, states, pickups, bombs}) => {
+    sock.on('team_finish', result => {
+      if(Game.running && gameMode==='2p') showWin(result, this.isHost);
+    });
+    sock.on('team_ranked', row => {
+      if(currentResult?.id===row.id) registered(row);
+    });
+    sock.on('resume_match', ({players, stage, states, pickups, bombs, elapsed}) => {
       startGame(true,players);
+      runStart=performance.now()-(elapsed||0);
       Object.assign(Game,stage,{activeCutscene:null,pickups,bombs});
       for (const player of Game.players) {
         const saved = states[player.socketId];
@@ -1176,6 +1205,11 @@ function updateMenuSelection() {
 }
 
 function handleMenuAction(action) {
+  if(action==='ranking') return browseRanks();
+  if((action==='1p'||action==='2p') && !readyToPlay() && !byId('title-screen').classList.contains('hidden')) {
+    byId('load-status').textContent = failedImages.size ? 'TOQUE EM TENTAR NOVAMENTE' : 'AGUARDE O CARREGAMENTO • '+Assets.loadedCount+'/'+loadGoal;
+    return;
+  }
   AudioFX.init();
   AudioFX.menuConfirm();
   MusicFX.playIntro();
@@ -1242,7 +1276,7 @@ function applyTouchVisibility() {
   if (!Game.running) tc.style.display = 'none';
   else if (Settings.touchMode === 'LIGADO') tc.style.display = 'block';
   else if (Settings.touchMode === 'DESLIGADO') tc.style.display = 'none';
-  else tc.style.display = matchMedia('(any-pointer: coarse)').matches || navigator.maxTouchPoints > 0 ? 'block' : 'none';
+  else tc.style.display = lite || matchMedia('(any-pointer: coarse)').matches || navigator.maxTouchPoints > 0 ? 'block' : 'none';
 }
 
 document.getElementById('btn-back-title').onclick = () => {
@@ -1432,6 +1466,7 @@ function dispatchActionKey(code) {
 }
 
 window.addEventListener('keydown', e => {
+  if(e.target?.tagName==='INPUT' || !byId('end-screen').classList.contains('hidden')) return;
   const wasDown = Boolean(Keys[e.code]);
   Keys[e.code] = true;
   if (!wasDown) {
@@ -1458,6 +1493,7 @@ window.addEventListener('keydown', e => {
   }
 });
 window.addEventListener('keyup', e => {
+  if(e.target?.tagName==='INPUT') return;
   Keys[e.code] = false;
   SocketMP.emitInput(Keys);
 });
@@ -1467,6 +1503,7 @@ document.querySelectorAll('[data-key]').forEach(btn => {
   const press = (e) => {
     e.preventDefault();
     AudioFX.init();
+    if(code==='KeyE') enterUntil=performance.now()+400;
     const wasDown = Boolean(Keys[code]);
     Keys[code] = true;
     btn.classList.add('active');
@@ -1688,13 +1725,13 @@ function triggerCutscene(key, title, subtitle) {
 
 function triggerIupiAppearance() {
   Game.iupiVisual = {
-    x: Game.cameraX + canvas.width - 66,
-    y: canvas.height - 135,
+    x: Game.cameraX + VIEW_W - 66,
+    y: VIEW_H - 135,
     timer: 110,
     maxTimer: 110
   };
   AudioFX.playTone(740, 'triangle', 0.12, 0.14, 180);
-  spawnFloatingText('IUPI!', Game.cameraX + canvas.width - 80, canvas.height - 185, '#38bdf8');
+  spawnFloatingText('IUPI!', Game.cameraX + VIEW_W - 80, VIEW_H - 185, '#38bdf8');
 }
 
 function triggerPradoEasterEgg(key) {
@@ -1805,7 +1842,12 @@ function startGame(fromMatchStartEvent = false, rosterPlayers = null) {
     floatingTexts: []
   };
 
-  document.getElementById('btn-restart').textContent = gameMode === '2p' ? 'VOLTAR ÀS SALAS' : 'MENU PRINCIPAL';
+  runStart=performance.now();
+  runId=makeId();lastFinishRequest=-Infinity;
+  lastDraw=-Infinity;
+  browsing=false;
+  byId('results').hidden=true;
+  byId('btn-restart').textContent = gameMode === '2p' ? 'VOLTAR ÀS SALAS' : 'MENU PRINCIPAL';
   document.getElementById('exit-room').hidden = gameMode !== '2p';
   triggerCutscene('stage_start', 'FASE 1 — RUA DOS BANCOS (BG 1 A BG 12)', 'DERROTE OS 6 CHEFES E CHEGUE AO SANTANDER NO BG 12');
 
@@ -1829,6 +1871,12 @@ function showServers() {
 }
 document.getElementById('exit-room').onclick = showServers;
 document.getElementById('btn-restart').onclick = () => {
+  if(browsing) {
+    browsing=false;
+    byId('end-screen').classList.add('hidden');
+    byId('title-screen').classList.remove('hidden');
+    return;
+  }
   if (gameMode === '2p') return showServers();
   MusicFX.playIntro();
   document.getElementById('end-screen').classList.add('hidden');
@@ -1841,7 +1889,7 @@ function spawnFloatingText(text, x, y, color = '#ffcc00') {
 }
 
 function spawnHitParticles(x, y, color = '#ffcc00') {
-  for (let i = 0; i < 8; i++) {
+  for (let i = 0; i < (lite?3:8); i++) {
     Game.particles.push({
       x, y,
       vx: (Math.random() - 0.5) * 9,
@@ -2054,7 +2102,7 @@ function updatePlayer(p) {
 
   p.y = Math.max(LANE_TOP, Math.min(LANE_BOTTOM, p.y));
   const minX = Game.cameraLocked ? Game.cameraX + 35 : 35;
-  const maxX = Game.cameraLocked ? Game.cameraX + canvas.width - 35 : WORLD_WIDTH - 50;
+  const maxX = Game.cameraLocked ? Game.cameraX + VIEW_W - 35 : WORLD_WIDTH - 50;
   p.x = Math.max(minX, Math.min(maxX, p.x));
 
   Game.pickups.forEach(item => {
@@ -2129,8 +2177,8 @@ function update() {
     }
 
     if (!Game.cameraLocked) {
-      const targetCam = leadX - canvas.width * 0.35;
-      Game.cameraX = Math.max(0, Math.min(WORLD_WIDTH - canvas.width, targetCam));
+      const targetCam = leadX - VIEW_W * 0.35;
+      Game.cameraX = Math.max(0, Math.min(WORLD_WIDTH - VIEW_W, targetCam));
     }
 
     const diffMult = Settings.difficulty === 'FÁCIL' ? 0.85 : (Settings.difficulty === 'DIFÍCIL' ? 1.25 : 1.0);
@@ -2138,12 +2186,12 @@ function update() {
       const wave = activeWaves[Game.currentWave];
       if (!Game.cameraLocked && leadX >= wave.triggerX) {
         Game.cameraLocked = true;
-        Game.cameraX = Math.max(0, Math.min(WORLD_WIDTH - canvas.width, wave.lockX));
+        Game.cameraX = Math.max(0, Math.min(WORLD_WIDTH - VIEW_W, wave.lockX));
 
         if (wave.isBossWave) {
           const names = wave.spawns.map(s => s.name).join(' E ');
           triggerCutscene(`boss_wave_${Game.currentWave}`, `CHEFES: ${names}`, 'ENTRADA DO CÉU — FIQUE ATENTO AOS FLANCOS');
-          spawnFloatingText(`CHEFES: ${names}!`, Game.cameraX + canvas.width * 0.5, 215, '#ff4d6d');
+          spawnFloatingText(`CHEFES: ${names}!`, Game.cameraX + VIEW_W * 0.5, 215, '#ff4d6d');
         }
 
         wave.spawns.forEach((s, idx) => {
@@ -2206,9 +2254,9 @@ function update() {
         Game.bossDefeated = true;
         Game.santanderUnlocked = true;
         document.getElementById('btn-touch-enter').classList.remove('hidden');
-        spawnFloatingText('6 CHEFES DERROTADOS! VÁ ATÉ O SANTANDER (BG 12)!', Game.cameraX + canvas.width * 0.5, 255, '#4dff88');
+        spawnFloatingText('6 CHEFES DERROTADOS! VÁ ATÉ O SANTANDER (BG 12)!', Game.cameraX + VIEW_W * 0.5, 255, '#4dff88');
       } else if (Game.currentWave < activeWaves.length) {
-        spawnFloatingText('GO! →', Game.cameraX + canvas.width * 0.78, 255, '#ffcc00');
+        spawnFloatingText('GO! →', Game.cameraX + VIEW_W * 0.78, 255, '#ffcc00');
       }
     }
   } else {
@@ -2217,8 +2265,8 @@ function update() {
       Game.cameraLocked = false;
     }
     if (!Game.cameraLocked) {
-      const targetCam = leadX - canvas.width * 0.35;
-      const desiredCam = Math.max(0, Math.min(WORLD_WIDTH - canvas.width, targetCam));
+      const targetCam = leadX - VIEW_W * 0.35;
+      const desiredCam = Math.max(0, Math.min(WORLD_WIDTH - VIEW_W, targetCam));
       if (desiredCam > Game.cameraX) {
         Game.cameraX = desiredCam;
       }
@@ -2229,19 +2277,16 @@ function update() {
   }
 
   const canFinishAtSantander = Game.santanderUnlocked && Game.defeatedBossCount >= 6;
-  const pressEnter = Keys['KeyE'] || Keys['Enter'];
+  const pressEnter = Keys['KeyE'] || Keys['Enter'] || performance.now()<enterUntil;
   if (canFinishAtSantander && alivePlayers.some(p => Math.abs(p.x - DOOR_X) <= 135 && p.y <= 445) && pressEnter) {
-    Game.running = false;
-    document.getElementById('exit-room').hidden = true;
-    if (gameMode === '2p') SocketMP.socket?.emit('finish_room');
-    applyTouchVisibility();
-    setPradoUnlocked(true);
-    AudioFX.unlock();
-    MusicFX.playIntro();
-    document.getElementById('end-title').textContent = 'FASE 1 CONCLUÍDA!';
-    document.getElementById('end-subtitle').textContent = 'PRADO DESBLOQUEADO! Você derrotou os 6 chefes e chegou ao Santander no BG 12!';
-    document.getElementById('end-score').textContent = `PONTUAÇÃO: ${String(Game.score).padStart(6, '0')}`;
-    document.getElementById('end-screen').classList.remove('hidden');
+    if(gameMode==='2p') {
+      if(performance.now()-lastFinishRequest>750) {
+        lastFinishRequest=performance.now();
+        const me=Game.players.find(p=>p.socketId===SocketMP.myId);
+        if(me)SocketMP.emitPlayerSync(me,true);
+        SocketMP.socket?.emit('reach_door');
+      }
+    } else showWin({mode:'solo',id:runId,score:Game.score,ms:elapsedMs()},true);
     return;
   }
 
@@ -2460,12 +2505,15 @@ function update() {
 // ==========================================
 function drawBackground() {
   preloadStreet(Math.floor(Game.cameraX / CHUNK_WIDTH));
-  for (let i = 0; i < BG_COUNT; i++) {
+  const first = Math.floor(Game.cameraX/CHUNK_WIDTH);
+  for (let i = first; i <= Math.min(first+1,BG_COUNT-1); i++) {
     const drawX = Math.floor(i * CHUNK_WIDTH - Game.cameraX);
-    if (drawX + CHUNK_WIDTH < 0 || drawX > canvas.width) continue;
+    if (drawX + CHUNK_WIDTH < 0 || drawX > VIEW_W) continue;
 
     if (Assets.bg[i]) {
-      ctx.drawImage(Assets.bg[i], drawX, 0, CHUNK_WIDTH, canvas.height);
+      const bg = Assets.bg[i];
+      const start = Math.max(0,-drawX), end = Math.min(CHUNK_WIDTH,VIEW_W-drawX);
+      if(end>start) ctx.drawImage(bg,start*bg.width/CHUNK_WIDTH,0,(end-start)*bg.width/CHUNK_WIDTH,bg.height,drawX+start,0,end-start,VIEW_H);
     } else {
       const grad = ctx.createLinearGradient(0, 0, 0, 340);
       grad.addColorStop(0, '#1e1035');
@@ -2481,7 +2529,7 @@ function drawBackground() {
   }
 
   const doorScreenX = Math.floor(DOOR_X - Game.cameraX);
-  if (doorScreenX > -190 && doorScreenX < canvas.width + 190) {
+  if (doorScreenX > -190 && doorScreenX < VIEW_W + 190) {
     const bounce = Math.sin(Date.now() / 160) * 8;
     const canFinish = Game.santanderUnlocked && Game.defeatedBossCount >= 6;
 
@@ -2521,7 +2569,7 @@ function drawPickups() {
     if (item.collected) return;
     const sx = Math.floor(item.x - Game.cameraX);
     const sy = Math.floor(item.y);
-    if (sx < -60 || sx > canvas.width + 60) return;
+    if (sx < -60 || sx > VIEW_W + 60) return;
 
     const bob = Math.sin(Date.now() / 180 + item.x) * 3;
     ctx.fillStyle = 'rgba(0,0,0,0.4)';
@@ -2562,7 +2610,7 @@ function drawBombs() {
   Game.bombs.forEach(b => {
     const sx = Math.floor(b.x - Game.cameraX);
     const sy = Math.floor(b.y - (b.z || 0));
-    if (sx < -80 || sx > canvas.width + 80) return;
+    if (sx < -80 || sx > VIEW_W + 80) return;
 
     if (!b.exploded) {
       ctx.fillStyle = '#1e293b';
@@ -2721,8 +2769,8 @@ function drawStageProgressBar() {
   const pct = Math.max(0, Math.min(100, (leadX / WORLD_WIDTH) * 100));
   const remPct = Math.max(0, 100 - pct);
 
-  const barW = Math.min(460, canvas.width - 480);
-  const barX = Math.floor((canvas.width - barW) / 2);
+  const barW = Math.min(460, VIEW_W - 480);
+  const barX = Math.floor((VIEW_W - barW) / 2);
   const barY = 58;
   const barH = 9;
 
@@ -2779,7 +2827,7 @@ function drawStageProgressBar() {
 
 function drawEventsOverlays() {
   if (Game.activeCutscene) {
-    const csX = Math.floor((canvas.width - 520) / 2);
+    const csX = Math.floor((VIEW_W - 520) / 2);
     const csY = 86;
     ctx.save();
     ctx.fillStyle = 'rgba(15, 23, 42, 0.90)';
@@ -2790,10 +2838,10 @@ function drawEventsOverlays() {
     ctx.fillStyle = '#ffcc00';
     ctx.font = '9px "Press Start 2P", monospace';
     ctx.textAlign = 'center';
-    ctx.fillText(Game.activeCutscene.title, canvas.width / 2, csY + 17);
+    ctx.fillText(Game.activeCutscene.title, VIEW_W / 2, csY + 17);
     ctx.fillStyle = '#e2e8f0';
     ctx.font = '7px "Press Start 2P", monospace';
-    ctx.fillText(Game.activeCutscene.subtitle, canvas.width / 2, csY + 32);
+    ctx.fillText(Game.activeCutscene.subtitle, VIEW_W / 2, csY + 32);
     ctx.restore();
   }
 
@@ -2818,8 +2866,8 @@ function drawEventsOverlays() {
   if (Game.pradoEggVisual) {
     const prog = Math.min(1, (Game.pradoEggVisual.maxTimer - Game.pradoEggVisual.timer) / 14);
     const slideOffset = Math.round((1 - prog) * 120);
-    const px = canvas.width - 118 + slideOffset;
-    const py = canvas.height - 152;
+    const px = VIEW_W - 118 + slideOffset;
+    const py = VIEW_H - 152;
 
     ctx.save();
     ctx.fillStyle = 'rgba(24, 10, 48, 0.92)';
@@ -2851,7 +2899,7 @@ function drawHUD() {
   Game.players.forEach((p, idx) => {
     const pColor = p.color || PLAYER_COLORS[p.slot] || '#ffcc00';
     const boxW = 210;
-    const boxX = idx % 2 === 0 ? 14 : canvas.width - boxW - 14;
+    const boxX = idx % 2 === 0 ? 14 : VIEW_W - boxW - 14;
     const boxY = 12 + Math.floor(idx / 2) * 74;
 
     ctx.fillStyle = 'rgba(10, 6, 24, 0.85)';
@@ -2880,19 +2928,19 @@ function drawHUD() {
     ctx.fillRect(boxX + 10, boxY + 45, barInnerW * (p.sp / 100), 10);
   });
 
-  const currentBgNum = Math.min(BG_COUNT, Math.max(1, Math.floor((Game.cameraX + canvas.width * 0.5) / CHUNK_WIDTH) + 1));
+  const currentBgNum = Math.min(BG_COUNT, Math.max(1, Math.floor((Game.cameraX + VIEW_W * 0.5) / CHUNK_WIDTH) + 1));
   const bgProf = getBgDifficultyProfile(currentBgNum);
 
   ctx.fillStyle = '#fff';
   ctx.font = '11px "Press Start 2P", monospace';
   ctx.textAlign = 'center';
   ctx.fillStyle = '#0a0618df';
-  ctx.fillRect(canvas.width/2-150, 6, 300, 37);
+  ctx.fillRect(VIEW_W/2-150, 6, 300, 37);
   ctx.fillStyle = '#fff';
-  ctx.fillText(`SCORE ${String(Game.score).padStart(6, '0')}`, canvas.width / 2, 22);
+  ctx.fillText(`SCORE ${String(Game.score).padStart(6, '0')}   ${clock(elapsedMs()).split('.')[0]}`, VIEW_W / 2, 22);
   ctx.fillStyle = '#ffcc00';
   ctx.font = '8px "Press Start 2P", monospace';
-  ctx.fillText(`BG ${currentBgNum}/${BG_COUNT} (${bgProf.level}) • CHEFES ${Game.defeatedBossCount}/6`, canvas.width / 2, 37);
+  ctx.fillText(`BG ${currentBgNum}/${BG_COUNT} (${bgProf.level}) • CHEFES ${Game.defeatedBossCount}/6`, VIEW_W / 2, 37);
 
   drawStageProgressBar();
 }
@@ -2903,7 +2951,7 @@ function draw() {
     ctx.translate((Math.random() - 0.5) * Game.shake, (Math.random() - 0.5) * Game.shake);
   }
 
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  if(Game.shake>0) ctx.clearRect(0,0,VIEW_W,VIEW_H);
   drawBackground();
   drawPickups();
 
@@ -2936,6 +2984,109 @@ function draw() {
   ctx.restore();
 }
 
+let runStart=0,runId='',enterUntil=0,lastDraw=-Infinity,lastFinishRequest=-Infinity;
+let currentResult=null,browsing=false,rankMode='solo',rankRequest=0;
+const makeId=()=>Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
+const elapsedMs=()=>Math.max(1,Math.round(performance.now()-runStart));
+function clock(ms){
+  const pad=n=>String(n).padStart(2,'0');
+  return pad(Math.floor(ms/60000))+':'+pad(Math.floor(ms/1000)%60)+'.'+pad(Math.floor(ms/10)%100);
+}
+function localRows(mode){
+  try {return JSON.parse(localStorage.getItem('take.rank.v1.'+mode))||[];}catch{return [];}
+}
+function sortedRows(rows){
+  return [...new Map(rows.map(row=>[row.id,row])).values()].sort((a,b)=>b.score-a.score||a.ms-b.ms).slice(0,10);
+}
+function keepRow(row){
+  try {localStorage.setItem('take.rank.v1.'+row.mode,JSON.stringify(sortedRows([...localRows(row.mode),row])));return true;}catch{return false;}
+}
+function paintRows(rows){
+  const body=byId('rank-rows');body.replaceChildren();
+  if(!rows.length){
+    const td=body.insertRow().insertCell();td.colSpan=4;td.textContent='Nenhum tempo registrado.';return;
+  }
+  rows.forEach((r,i)=>{
+    const tr=body.insertRow();
+    if(r.id===currentResult?.id)tr.className='mine';
+    for(const value of [['🥇','🥈','🥉'][i] || i+1,r.name,r.score,clock(r.ms)]) tr.insertCell().textContent=value;
+  });
+}
+async function ranking(mode){
+  rankMode=mode;
+  const req=++rankRequest;
+  byId('solo-tab').setAttribute('aria-pressed',String(mode==='solo'));
+  byId('multi-tab').setAttribute('aria-pressed',String(mode==='multi'));
+  paintRows(localRows(mode));
+  byId('rank-source').textContent='Buscando placar…';
+  try {
+    const response=await fetch('/ranking/'+mode,{cache:'no-store'});
+    if(!response.ok)throw Error();
+    const online=await response.json();
+    if(req!==rankRequest)return;
+    paintRows(sortedRows([...localRows(mode),...online]));
+    byId('rank-source').textContent='Top 10 • servidor atual + recordes deste navegador';
+  } catch {if(req===rankRequest)byId('rank-source').textContent='Recordes deste navegador';}
+}
+function browseRanks(){
+  browsing=true;currentResult=null;
+  byId('title-screen').classList.add('hidden');
+  byId('end-screen').classList.remove('hidden');
+  byId('results').hidden=false;byId('team-form').hidden=true;
+  byId('end-title').textContent='RANKING';
+  byId('end-subtitle').textContent='FASE 1 • RUA DOS BANCOS';
+  byId('end-score').textContent='Maior score • Menor tempo no desempate';
+  byId('rank-note').textContent='';
+  byId('btn-restart').textContent='VOLTAR AO MENU';
+  ranking(rankMode);
+}
+function showWin(result,canSubmit){
+  Game.running=false;Game.score=result.score;
+  currentResult=result;
+  byId('exit-room').hidden=true;applyTouchVisibility();
+  setPradoUnlocked(true);AudioFX.unlock();MusicFX.playIntro();
+  byId('end-title').textContent='FASE 1 CONCLUÍDA!';
+  byId('end-subtitle').textContent='6/6 CHEFES • PRADO DESBLOQUEADO';
+  byId('end-score').textContent='SCORE '+result.score+'   •   TEMPO '+clock(result.ms);
+  byId('results').hidden=false;byId('team-form').hidden=!canSubmit;
+  byId('team').value='';byId('save-team').disabled=false;
+  byId('rank-note').textContent=canSubmit?'O nome do time será público.':'O anfitrião registra o nome do time.';
+  byId('end-screen').classList.remove('hidden');
+  byId('end-screen').scrollTop=0;
+  ranking(result.mode);
+}
+function registered(row){
+  if(currentResult?.id!==row.id)return;
+  currentResult.saved=true;keepRow(row);byId('team-form').hidden=true;
+  byId('rank-note').textContent='Time registrado • '+row.name;
+  ranking(row.mode);
+}
+byId('solo-tab').onclick=()=>ranking('solo');
+byId('multi-tab').onclick=()=>ranking('multi');
+byId('team-form').onsubmit=async event=>{
+  event.preventDefault();
+  const name=byId('team').value.trim().replace(/\s+/g,' ');
+  if(!name){byId('rank-note').textContent='Digite o nome do time.';return;}
+  if(!currentResult||byId('save-team').disabled)return;
+  const row={...currentResult,name};byId('save-team').disabled=true;
+  try{
+    if(row.mode==='multi'){
+      const saved=await SocketMP.socket.timeout(6000).emitWithAck('save_team',name);
+      if(!saved?.id)throw Error();
+      registered(saved);
+    }else{
+      const response=await fetch('/ranking/solo',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(row)});
+      if(!response.ok)throw Error();
+      registered(await response.json());
+    }
+  }catch{
+    if(currentResult?.id!==row.id||byId('team-form').hidden)return;
+    const ok=keepRow(row);
+    byId('rank-note').textContent=(ok?'Salvo neste navegador. ':'')+'Tente enviar novamente.';
+    byId('save-team').disabled=false;ranking(row.mode);
+  }
+};
+
 const STEP = 1000 / 60;
 let accumulated = 0, lastFrame = null, frameId;
 function gameLoop(now) {
@@ -2947,7 +3098,10 @@ function gameLoop(now) {
       update();
       accumulated -= STEP;
     }
-    draw();
+    if (!lite || now-lastDraw>=32) {
+      lastDraw=Number.isFinite(lastDraw) && now-lastDraw<65 ? lastDraw+1000/30 : now;
+      draw();
+    }
   }
   if (Game.running) frameId = requestAnimationFrame(gameLoop);
 }
@@ -2960,5 +3114,13 @@ document.addEventListener('visibilitychange', () => { lastFrame = null; });
 ensureAudioAndMobileControls();
 MusicFX.applyVolume();
 renderCharCards();
-ASSET_MANIFEST.forEach(item => loadCandidateSequence(item, 0));
+const failedImages=new Map();
+const loadGoal=lite?20:11;
+const readyToPlay=()=>Assets.loadedCount>=loadGoal && !!Assets.bg[0] && !!Assets.capangasImg;
+byId('retry-load').onclick=()=>{
+  const items=[...failedImages.values()];failedImages.clear();byId('retry-load').hidden=true;
+  for(const item of items) loadCandidateSequence({key:item.key,candidates:[item.candidates[0].split('?')[0]+'?manual='+Date.now()]});
+};
 preloadStreet(0);
+ASSET_MANIFEST.forEach(item => loadCandidateSequence(item, 0));
+if(lite) for(let i=3;i<BG_COUNT;i+=3) preloadStreet(i);
