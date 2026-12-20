@@ -88,12 +88,12 @@ const MusicFX = {
     if (!this.intro) {
       this.intro = new Audio();
       this.intro.loop = true;
-      this.loadWithFallback(this.intro, ['asset/intro.m4a', 'assets/intro.m4a', 'intro.m4a']);
+      this.loadWithFallback(this.intro, ['assets/intro.m4a']);
     }
     if (!this.stage) {
       this.stage = new Audio();
       this.stage.loop = true;
-      this.loadWithFallback(this.stage, ['asset/matuto.mp3', 'assets/matuto.mp3', 'matuto.mp3']);
+      this.loadWithFallback(this.stage, ['assets/matuto.mp3']);
     }
     this.applyVolume();
   },
@@ -195,7 +195,7 @@ const AudioFX = {
     if (!Settings.sfx) return;
     if (!this.pradoEggAudio) {
       this.pradoEggAudio = new Audio();
-      const candidates = ['asset/prado_toasty.mp3', 'asset/prado_toasty.wav', 'asset/prado_toasty.m4a', 'asset/toasty.mp3'];
+      const candidates = ['assets/toasty.mp3'];
       const tryLoad = (idx = 0) => {
         if (idx >= candidates.length) return;
         this.pradoEggAudio.src = encodeURI(candidates[idx]);
@@ -340,35 +340,20 @@ const Assets = {
   bossMap: null,
   iupiImg: null,
   loadedCount: 0,
-  totalTargets: 10 + BG_COUNT
+  totalTargets: 8 + BG_COUNT
 };
 
 const ASSET_MANIFEST = [
-  { key: 'cards', candidates: ['asset/cards.png', 'assets/cards.png', 'cards.png', 'assets/image_07a8a0.jpg', 'image_07a8a0.jpg'] },
-  { key: 'take_sheet', candidates: ['asset/take_sheet.png', 'assets/take_sheet.png', 'take_sheet.png', 'assets/Folha de sprites de ação do Take-1.png', 'Folha de sprites de ação do Take-1.png'] },
-  { key: 'pedro_sheet', candidates: ['asset/pedro_sheet.png', 'assets/pedro_sheet.png', 'pedro_sheet.png', 'assets/Sprite Sheet do Segurança Pedro e Carro Amarelo-2.png', 'Sprite Sheet do Segurança Pedro e Carro Amarelo-2.png'] },
-  { key: 'lucao_sheet', candidates: ['asset/lucao_sheet.png', 'assets/lucao_sheet.png', 'lucao_sheet.png', 'assets/Folha de Sprites Pixel Art de Skateboard-3.png', 'Folha de Sprites Pixel Art de Skateboard-3.png'] },
-  { key: 'plinio_sheet', candidates: ['asset/plinio_sheet.png', 'assets/plinio_sheet.png', 'plinio_sheet.png', 'assets/Folha de Sprites de Plínio em Ação.png', 'Folha de Sprites de Plínio em Ação.png'] },
-  { key: 'rochinha_sheet', candidates: ['asset/rochinha_sheet.png', 'assets/rochinha_sheet.png', 'rochinha_sheet.png', 'assets/Folha de Sprites Pixel Rochinha-5.png', 'Folha de Sprites Pixel Rochinha-5.png'] },
-  { key: 'prado_sheet', candidates: ['asset/prado_sheet.png', 'asset/prado.png', 'asset/iupi.png', 'prado.png', 'iupi.png'] },
-  { key: 'iupi', candidates: ['asset/iupi.png', 'asset/IUPI.png', 'asset/iupi.PNG', 'asset/iupi.webp', 'iupi.png'] },
-  { key: 'capangas', candidates: ['asset/capangas.webp', 'asset/capangas.png', 'assets/capangas.png', 'capangas.png', 'assets/Folha de Sprites dos Inimigos Capangas.png', 'Folha de Sprites dos Inimigos Capangas.png'] },
-  { key: 'bosses', candidates: ['asset/bosses.webp', 'asset/bosses.png', 'assets/bosses.png', 'bosses.png', 'assets/Folha de Sprites dos Chefes em Estilo SNES.png', 'Folha de Sprites dos Chefes em Estilo SNES.png'] }
-];
-
-for (let i = 0; i < BG_COUNT; i++) {
-  const n = i + 1;
-  const fallbackIdx = (i % 10) + 1;
-  ASSET_MANIFEST.push({
-    key: `bg_${i}`,
-    candidates: [
-      `asset/bg${n}.png`,
-      `assets/bg${n}.png`,
-      `bg${n}.png`,
-      `asset/bg${fallbackIdx}.png`,
-      `bg${fallbackIdx}.png`
-    ]
-  });
+  'take_sheet','pedro_sheet','lucao_sheet','plinio_sheet','rochinha_sheet',
+  'iupi','capangas','bosses'
+].map(key => ({key, candidates: ['assets/' + key + '.webp']}));
+const requested = new Set();
+function preloadStreet(index) {
+  for (let i = Math.max(0,index-1); i < Math.min(index+3,BG_COUNT); i++) {
+    if (requested.has(i)) continue;
+    requested.add(i);
+    loadCandidateSequence({key:'bg_'+i,candidates:['assets/bg'+(i+1)+'.webp']});
+  }
 }
 
 function normBox(img, nx, ny, nw, nh) {
@@ -479,6 +464,9 @@ function loadCandidateSequence(item, idx = 0) {
       Assets.cardsImg = img;
     } else if (item.key === 'iupi') {
       Assets.iupiImg = img;
+      // Sem folha animada no projeto original. Usa o retrato completo.
+      Assets.sheets.prado_sheet = img;
+      Assets.animations.prado_sheet = {idle:[normBox(img,0,0,1,1)]};
     } else if (item.key === 'capangas') {
       Assets.capangasImg = img;
       Assets.capangasMap = buildCapangasMap(img);
@@ -493,8 +481,8 @@ function loadCandidateSequence(item, idx = 0) {
     }
 
     const st = document.getElementById('load-status');
-    if (st) st.textContent = `ASSETS PRONTOS: ${Assets.loadedCount}/${Assets.totalTargets}`;
-    renderCharCards();
+    if (st) st.textContent = `RECURSOS CARREGADOS: ${Assets.loadedCount}/${Assets.totalTargets}`;
+    if (!item.key.startsWith("bg_")) renderCharCards();
   };
   img.onerror = () => loadCandidateSequence(item, idx + 1);
   img.src = encodeURI(item.candidates[idx]);
@@ -612,7 +600,7 @@ let nextSelectSlot = 1;
 const SocketMP = {
   socket: null,
   connected: false,
-  serverUrl: window.SOCKET_IO_URL || 'https://takeadventure.onrender.com',
+  serverUrl: window.SOCKET_IO_URL || location.origin,
   roomId: 'SANTANDER01',
   mySlot: 1,
   myId: null,
@@ -691,6 +679,10 @@ const SocketMP = {
       this.isHost = Boolean(hostId && this.myId && hostId === this.myId);
 
       const me = this.playersInRoom.find((p) => p.id === this.myId);
+      if (me && Game.running && gameMode === '2p') {
+        const ids = new Set(this.playersInRoom.map(p => p.id));
+        Game.players = Game.players.filter(p => ids.has(p.socketId));
+      }
       if (me) {
         this.mySlot = me.slot;
         this.isReady = Boolean(me.ready);
@@ -736,21 +728,7 @@ const SocketMP = {
       if (action === 'special') this.remoteActionsByPlayer[playerId].special = true;
     });
 
-    sock.on('remote_player_sync', (pState) => {
-      if (!Game.running || !pState || !pState.playerId || pState.playerId === this.myId) return;
-      const targetPl = Game.players.find(pl => pl.socketId === pState.playerId);
-      if (!targetPl) return;
-      targetPl.x = pState.x ?? targetPl.x;
-      targetPl.y = pState.y ?? targetPl.y;
-      targetPl.z = pState.z ?? targetPl.z;
-      targetPl.facing = pState.facing ?? targetPl.facing;
-      targetPl.hp = pState.hp ?? targetPl.hp;
-      targetPl.maxHp = pState.maxHp ?? targetPl.maxHp;
-      targetPl.lives = pState.lives ?? targetPl.lives;
-      targetPl.sp = pState.sp ?? targetPl.sp;
-      targetPl.state = pState.state ?? targetPl.state;
-      targetPl.invuln = pState.invuln ?? targetPl.invuln;
-    });
+
 
     sock.on('enemy_attack_hit', ({ targetPlayerId, damage, knockbackX }) => {
       if (!Game.running || !targetPlayerId || targetPlayerId !== this.myId) return;
@@ -929,7 +907,7 @@ const SocketMP = {
 
     const serverInput = document.getElementById('mp-server-input');
     const roomInput = document.getElementById('mp-room-input');
-    const defaultHostUrl = 'https://takeadventure.onrender.com';
+    const defaultHostUrl = location.origin;
     const nextUrl = (serverInput && serverInput.value.trim()) || this.serverUrl || defaultHostUrl;
     const nextRoom = (roomInput && roomInput.value.trim().toUpperCase()) || 'SANTANDER01';
 
@@ -1206,9 +1184,10 @@ function applyTouchVisibility() {
   ensureAudioAndMobileControls();
   const tc = document.getElementById('touch-controls');
   if (!tc) return;
-  if (Settings.touchMode === 'LIGADO') tc.style.display = 'block';
+  if (!Game.running) tc.style.display = 'none';
+  else if (Settings.touchMode === 'LIGADO') tc.style.display = 'block';
   else if (Settings.touchMode === 'DESLIGADO') tc.style.display = 'none';
-  else { tc.style.display = ''; tc.classList.add('enabled'); }
+  else tc.style.display = matchMedia('(any-pointer: coarse)').matches || navigator.maxTouchPoints > 0 ? 'block' : 'none';
 }
 
 document.getElementById('btn-back-title').onclick = () => {
@@ -1776,7 +1755,9 @@ function startGame(fromMatchStartEvent = false, rosterPlayers = null) {
   document.getElementById('end-screen').classList.add('hidden');
   document.getElementById('btn-touch-enter').classList.add('hidden');
   applyTouchVisibility();
-  requestAnimationFrame(gameLoop);
+  lastFrame = null; accumulated = 0;
+  cancelAnimationFrame(frameId);
+  frameId = requestAnimationFrame(gameLoop);
 }
 
 document.getElementById('btn-start-fight').onclick = () => startGame(false);
@@ -2042,6 +2023,7 @@ function update() {
   const alivePlayers = Game.players.filter(p => p.lives > 0);
   if (alivePlayers.length === 0) {
     Game.running = false;
+    applyTouchVisibility();
     MusicFX.playIntro();
     document.getElementById('end-title').textContent = 'GAME OVER';
     document.getElementById('end-subtitle').textContent = 'Suas 3 vidas acabaram na Rua dos Bancos!';
@@ -2180,6 +2162,7 @@ function update() {
   const pressEnter = Keys['KeyE'] || Keys['Enter'];
   if (canFinishAtSantander && alivePlayers.some(p => Math.abs(p.x - DOOR_X) <= 135 && p.y <= 445) && pressEnter) {
     Game.running = false;
+    applyTouchVisibility();
     setPradoUnlocked(true);
     AudioFX.unlock();
     MusicFX.playIntro();
@@ -2403,6 +2386,7 @@ function update() {
 // 10. RENDERIZAÇÃO (12 BGs + BARRA DE PROGRESSÃO + CUTSCENES)
 // ==========================================
 function drawBackground() {
+  preloadStreet(Math.floor(Game.cameraX / CHUNK_WIDTH));
   for (let i = 0; i < BG_COUNT; i++) {
     const drawX = Math.floor(i * CHUNK_WIDTH - Game.cameraX);
     if (drawX + CHUNK_WIDTH < 0 || drawX > canvas.width) continue;
@@ -2664,7 +2648,7 @@ function drawStageProgressBar() {
   const pct = Math.max(0, Math.min(100, (leadX / WORLD_WIDTH) * 100));
   const remPct = Math.max(0, 100 - pct);
 
-  const barW = Math.min(460, canvas.width - 360);
+  const barW = Math.min(460, canvas.width - 480);
   const barX = Math.floor((canvas.width - barW) / 2);
   const barY = 58;
   const barH = 9;
@@ -2793,7 +2777,7 @@ function drawEventsOverlays() {
 function drawHUD() {
   Game.players.forEach((p, idx) => {
     const pColor = p.color || PLAYER_COLORS[p.slot] || '#ffcc00';
-    const boxW = Game.players.length > 2 ? 210 : 310;
+    const boxW = 210;
     const boxX = idx % 2 === 0 ? 14 : canvas.width - boxW - 14;
     const boxY = 12 + Math.floor(idx / 2) * 74;
 
@@ -2812,14 +2796,14 @@ function drawHUD() {
     const hpRatio = Math.max(0, p.hp / p.maxHp);
     ctx.fillStyle = '#333';
     ctx.fillRect(boxX + 10, boxY + 27, barInnerW, 14);
-    ctx.fillStyle = hpRatio > 0.35 ? '#eab308' : '#ef4444';
+    ctx.fillStyle = hpRatio > 0.35 ? '#36d68a' : '#ef4444';
     ctx.fillRect(boxX + 10, boxY + 27, barInnerW * hpRatio, 14);
     ctx.strokeStyle = '#fff';
     ctx.strokeRect(boxX + 10, boxY + 27, barInnerW, 14);
 
     ctx.fillStyle = '#1e293b';
     ctx.fillRect(boxX + 10, boxY + 45, barInnerW, 10);
-    ctx.fillStyle = p.sp >= 100 ? '#4dff88' : '#38bdf8';
+    ctx.fillStyle = p.sp >= 100 ? '#67e8f9' : '#38bdf8';
     ctx.fillRect(boxX + 10, boxY + 45, barInnerW * (p.sp / 100), 10);
   });
 
@@ -2829,6 +2813,9 @@ function drawHUD() {
   ctx.fillStyle = '#fff';
   ctx.font = '11px "Press Start 2P", monospace';
   ctx.textAlign = 'center';
+  ctx.fillStyle = '#0a0618df';
+  ctx.fillRect(canvas.width/2-150, 6, 300, 37);
+  ctx.fillStyle = '#fff';
   ctx.fillText(`SCORE ${String(Game.score).padStart(6, '0')}`, canvas.width / 2, 22);
   ctx.fillStyle = '#ffcc00';
   ctx.font = '8px "Press Start 2P", monospace';
@@ -2876,14 +2863,29 @@ function draw() {
   ctx.restore();
 }
 
-function gameLoop() {
+const STEP = 1000 / 60;
+let accumulated = 0, lastFrame = null, frameId;
+function gameLoop(now) {
   if (!Game.running) return;
-  update();
-  draw();
-  requestAnimationFrame(gameLoop);
+  accumulated += lastFrame === null ? STEP : Math.min(100, now - lastFrame);
+  lastFrame = now;
+  if (accumulated + 1e-7 >= STEP) {
+    while (accumulated + 1e-7 >= STEP && Game.running) {
+      update();
+      accumulated -= STEP;
+    }
+    draw();
+  }
+  if (Game.running) frameId = requestAnimationFrame(gameLoop);
 }
-
+window.addEventListener('blur', () => {
+  for (const key of Object.keys(Keys)) Keys[key] = false;
+  localPendingActions.attack = localPendingActions.special = false;
+  SocketMP.emitInput(Keys);
+});
+document.addEventListener('visibilitychange', () => { lastFrame = null; });
 ensureAudioAndMobileControls();
 MusicFX.applyVolume();
 renderCharCards();
 ASSET_MANIFEST.forEach(item => loadCandidateSequence(item, 0));
+preloadStreet(0);

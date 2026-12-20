@@ -618,7 +618,6 @@ function stepServerRoomEnemies(room, dtMs) {
       room.stageState.bossDefeated = true;
       room.stageState.santanderUnlocked = true;
     }
-    broadcastEnemiesState(room);
   }
 }
 
@@ -874,7 +873,7 @@ io.on('connection', (socket) => {
       state: pState.state,
       invuln: pState.invuln
     };
-    socket.to(currentRoomId).emit('remote_player_sync', room.playerStates[socket.id]);
+    // Player states are included in the next 20 Hz room snapshot.
   });
 
   socket.on('collect_pickup', ({ pickupId }) => {
