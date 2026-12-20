@@ -6,7 +6,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <title>TAKE ADVENTURE</title>
-  <link rel="stylesheet" href="style.css?v=14" />
+  <link rel="stylesheet" href="style.css?v=15" />
 </head>
 <body>
   <div id="game-wrapper">
@@ -15,26 +15,26 @@
 
     <!-- 1. TELA INICIAL (TITLE SCREEN) -->
     <div id="title-screen" class="overlay">
-      <div class="title-bg-effect"></div>
-      <div class="logo-box">
-        <div class="logo-tag">ARCADE EDITION 16-BIT</div>
-        <h1 class="main-logo">TAKE<br><span>ADVENTURE</span></h1>
-        <p class="logo-sub">- VERSION 1.4</p>
-      </div>
-
-      <div class="main-menu" id="main-menu">
-        <button class="menu-item active" data-action="1p">▶ NEW GAME (1P)</button>
-        <button class="menu-item" data-action="2p">▶ MULTIPLAYER (SOCKET.IO)</button>
-        <button class="menu-item" data-action="ranking">★ RANKING</button>
-        <button class="menu-item" data-action="config">▶ CONFIG</button>
-      </div>
-
-      <div class="title-footer">
-        <button hidden id="retry-load">TENTAR NOVAMENTE</button><span id="load-status">CARREGANDO ASSETS...</span>
-        <span>© 2026 TAKE ADVENTURE - SNES / CREATED BY LUCAS VALARIO  </span>
-      </div>
+      <div id="street"></div>
+      <header><b>★ ARCADE &nbsp; / &nbsp; 16-BIT</b><span id="online">Conectando…</span></header>
+      <canvas id="lineup" width="720" height="400"></canvas>
+      <section id="cabinet">
+        <h1>TAKE<br><strong>ADVENTURE</strong></h1>
+        <div id="main-menu">
+          <button class="menu-item active" data-action="1p">Jogar solo</button>
+          <button class="menu-item" data-action="2p">Multiplayer</button>
+          <button class="menu-item" data-action="ranking">Ranking</button>
+          <button class="menu-item" data-action="extras">Extras</button>
+          <button class="menu-item" data-action="config">Opções</button>
+        </div>
+        <button hidden id="retry-load">TENTAR NOVAMENTE</button><span id="load-status">CARREGANDO…</span>
+      </section>
+      <div id="demo-hint">DEMONSTRAÇÃO • TOQUE OU PRESSIONE UMA TECLA</div>
+      <footer><span id="marquee">★ DESAFIO • COMPLETE A FASE EM MENOS DE 4 MIN</span><small>LU­CAS VALARIO • V1.5</small></footer>
     </div>
-
+    <dialog id="extras"><h2>★ CONQUISTAS</h2><p id="medals"></p><form method="dialog"><button class="arcade-btn primary">VOLTAR</button></form></dialog>
+    <button hidden id="pause" aria-label="Pausar ou abrir menu">Ⅱ</button>
+    <dialog id="break"><h2 id="break-title"></h2><button class="arcade-btn primary" id="resume">CONTINUAR</button><button class="arcade-btn" id="fullscreen">TELA CHEIA</button><button class="arcade-btn" id="quit">SAIR DA PARTIDA</button></dialog>
     <!-- 2. TELA DE CONFIGURAÇÕES -->
     <div id="config-screen" class="overlay hidden">
       <div class="arcade-header">
@@ -55,9 +55,9 @@
           <span>CONTROLES TOUCH (MOBILE):</span>
           <button id="cfg-touch" class="cfg-toggle">AUTO</button>
         </div>
-        <div class="controls-box">
+        <div id="prefs"></div><div class="controls-box">
           <p><b>PLAYER 1 (PC):</b> WASD = Mover | J = Soco | K = Pulo | L = Especial | E = Entrar</p>
-          <p><b>PLAYER 2..5 (SOCKET.IO):</b> WASD ou Setas = Mover | J/1 = Soco | K/2 = Pulo | L/3 = Especial</p>
+          <p><b>PLAYER 2..5:</b> WASD ou Setas = Mover | J/1 = Soco | K/2 = Pulo | L/3 = Especial</p>
         </div>
       </div>
 
@@ -76,7 +76,7 @@
           <button id="mp-create" type="button" class="arcade-btn primary">+ CRIAR SALA</button>
           <label for="mp-room-input">SALA</label>
           <input id="mp-room-input" type="text" placeholder="1, 2, 3…" inputmode="numeric" maxlength="6" autocomplete="off" />
-          <button id="btn-mp-connect" type="button" class="arcade-btn secondary">ENTRAR</button>
+          <button id="btn-mp-connect" type="button" class="arcade-btn secondary">Y<small>ENTRAR</small></button>
         </div>
         <section id="online-list"><strong>SERVIDOR 1 • SALAS ONLINE</strong><div id="room-directory">ATUALIZANDO…</div>Retome no mesmo navegador em até 5 minutos.</section>
         <div id="mp-status-text" class="mp-status">AGUARDANDO PAREAMENTO...</div>
@@ -116,7 +116,7 @@
 
     <!-- CONTROLES TOUCH PARA ANDROID E IPHONE -->
     <div id="touch-controls" class="enabled">
-      <div class="dpad" id="dpad">
+      <div id="stick"><i></i></div><div class="dpad" id="dpad">
         <button class="dpad-btn up" data-key="KeyW">▲</button>
         <button class="dpad-btn down" data-key="KeyS">▼</button>
         <button class="dpad-btn left" data-key="KeyA">◀</button>
@@ -124,10 +124,10 @@
       </div>
 
       <div class="action-pad">
-        <button class="act-btn interact hidden" id="btn-touch-enter" data-key="KeyE">ENTRAR</button>
-        <button class="act-btn special" data-key="KeyL">ESP</button>
-        <button class="act-btn jump" data-key="KeyK">PULO</button>
-        <button class="act-btn attack" data-key="KeyJ">SOCO</button>
+        <button class="act-btn interact hidden" id="btn-touch-enter" data-key="KeyE">Y<small>ENTRAR</small></button>
+        <button class="act-btn special" data-key="KeyL">X<small>ESPECIAL</small></button>
+        <button class="act-btn jump" data-key="KeyK">B<small>PULAR</small></button>
+        <button class="act-btn attack" data-key="KeyJ">A<small>SOCO</small></button>
       </div>
     </div>
   </div>
@@ -146,6 +146,7 @@
   </script>
 
   <script src="/socket.io/socket.io.js"></script>
-  <script src="game.js?v=14"></script>
+  <script src="game.js?v=15"></script>
+  <script src="arcade.js?v=15"></script>
 </body>
 </html>

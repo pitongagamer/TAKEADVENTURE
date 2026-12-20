@@ -496,3 +496,105 @@ body {
  #title-music-vol-control-box{margin:0!important;padding:4px!important}
  #end-screen{justify-content:flex-start}
 }
+
+/* Arcade 1.5 */
+#title-screen{display:block;overflow:hidden;padding:0;background:#101024;isolation:isolate;font:bold clamp(11px,1.6vmin,19px) monospace}
+#street,#title-screen:before{position:absolute;inset:0;content:"";z-index:-2}
+#street{background:center/cover no-repeat;animation:pan 20s ease-in-out infinite alternate;image-rendering:pixelated}
+@keyframes pan{from{transform:scale(1.09) translateX(-3%)}to{transform:scale(1.09) translateX(3%)}}
+#title-screen:before{z-index:-1;background:linear-gradient(90deg,#0c071cf5,#100720c9 31%,transparent 72%),linear-gradient(#170a3377,transparent 46%,#14072280)}
+#title-screen header,#title-screen footer{position:absolute;left:0;right:0;background:#0d0922ed;display:flex;justify-content:space-between;align-items:center;height:max(8%,32px);padding:0 max(4vw,env(safe-area-inset-right)) 0 max(4vw,env(safe-area-inset-left));color:#ffcf39;letter-spacing:.07em}
+#title-screen header{top:0;border-bottom:2px solid #ad4869}
+#online{white-space:pre;color:#6fffcd}
+#title-screen footer{bottom:0;border-top:3px solid #ffc32c}
+#title-screen footer small{color:#d2b7ee}
+#cabinet{position:absolute;left:max(6vw,env(safe-area-inset-left));width:min(34vw,65dvh);top:50%;transform:translateY(-48%)}
+#cabinet h1{margin:0 0 6vmin;transform:skew(-10deg) rotate(-4deg);font:1000 min(10vw,18dvh)/.69 Arial,sans-serif;letter-spacing:-.075em;color:white;paint-order:stroke fill;-webkit-text-stroke:.055em #230b2a;text-shadow:0 .04em #ec3250,0 .08em #941736,0 .115em #12091e}
+#cabinet strong{display:inline-block;font-size:.497em;color:#ffcf24;letter-spacing:-.06em;vertical-align:top;margin-top:.34em;position:relative}
+#cabinet strong:after{content:"";position:absolute;inset:-15% 0;background:linear-gradient(110deg,transparent 45%,#fff9,transparent 55%) 120%/300% 100%;animation:shine 6s infinite}
+@keyframes shine{0%,75%{background-position:120%}100%{background-position:-20%}}
+#main-menu{display:grid;gap:1.2vmin;width:88%;margin:auto}
+#main-menu button{font:900 clamp(14px,2.65vmin,29px) Arial,sans-serif;letter-spacing:.045em;text-transform:uppercase;text-align:left;transform:skew(-7deg);height:clamp(34px,7.3dvh,80px);padding:0 5%;border:1px solid #9b85be;border-left:5px solid #a674cc;background:#150e2aeb;box-shadow:0 3px #070415}
+#main-menu button:before{content:'▶';display:inline-block;width:15%;visibility:hidden}
+#main-menu button.active,#main-menu button:focus-visible{background:linear-gradient(#ffe967,#ffad14);border-color:#fff6b4;color:#180e25;transform:translateX(4%) skew(-7deg);box-shadow:0 .5vmin #bf4719}
+#main-menu button.active:before{visibility:visible}
+#load-status{display:block;margin-top:2.3vmin;color:#ddcee9}
+#lineup{position:absolute;width:min(59vw,130dvh);bottom:11%;right:0;image-rendering:pixelated;filter:drop-shadow(0 3px 1px #090415)}
+#demo-hint{display:none}
+.demo #cabinet{display:none}
+.demo #demo-hint{display:block;position:absolute;bottom:11%;width:100%;font-size:3vmin;text-shadow:2px 2px #000}
+.demo #lineup{right:50%;transform:translateX(50%)}
+dialog{margin:auto;width:min(420px,90vw);color:white;background:#170f30;border:3px solid #ffce38;text-align:center;touch-action:pan-y;font:bold 15px monospace}
+dialog::backdrop{background:#050414bf}
+dialog h2{font-size:19px;color:#ffda52}
+dialog button{display:block;margin:10px auto;width:90%}
+#medals{white-space:pre-line;text-align:left;line-height:1.4}
+#config-screen{justify-content:safe center;touch-action:pan-y}
+#config-screen>*{flex-shrink:0}
+#prefs{display:grid;gap:6px}
+#prefs label,.config-panel .config-row{font:bold 14px monospace}
+#prefs input{min-height:26px;accent-color:#ffc52a}
+#prefs input[type=checkbox]{width:26px}
+#pause{position:fixed;right:max(10px,env(safe-area-inset-right));top:max(12%,env(safe-area-inset-top));z-index:41;border:2px solid #fff9;background:#130f29bd;color:white;font:bold 20px monospace;width:44px;height:44px;border-radius:50%}
+#touch-controls{--d:min(39vw,calc(clamp(140px,39dvh,200px) * var(--scale)));--l:max(var(--edge),env(safe-area-inset-left));--r:max(var(--edge),env(safe-area-inset-right))}
+#stick,#dpad,#touch-controls .action-pad{position:fixed;touch-action:none;top:auto;bottom:max(var(--lift),env(safe-area-inset-bottom));width:var(--d);height:var(--d);left:var(--l);right:auto;pointer-events:auto}
+#touch-controls .action-pad,#touch-controls.lefty :is(#stick,#dpad){right:var(--r);left:auto}
+#touch-controls.lefty .action-pad{left:var(--l);right:auto}
+#stick{border:3px solid #fff9;border-radius:50%;background:radial-gradient(#211739cc,#13102e99);display:grid;place-items:center;box-shadow:inset 0 0 0 7px #fff2}
+#stick i{width:42%;height:42%;border-radius:50%;background:radial-gradient(at 35% 25%,#fff,#b6c6dc 32%,#4d6084);box-shadow:0 4px 0 #252543;border:2px solid white}
+#stick:before{position:absolute;content:"";width:85%;height:85%;background:linear-gradient(#fff6,#fff6) center/2px 100% no-repeat,linear-gradient(#fff6,#fff6) center/100% 2px no-repeat}
+#touch-controls:not(.classic) #dpad,.classic #stick{display:none}
+#dpad button{width:33.33%;height:33.33%}
+#dpad .up,#dpad .down{left:33.33%}
+#dpad .left,#dpad .right{top:33.33%}
+#touch-controls .action-pad{display:block;pointer-events:none}
+#touch-controls .act-btn{pointer-events:auto;position:absolute;width:45%;height:45%;min-width:0;padding:0;border-radius:50%;border:2px solid #fffd;flex-direction:column;font:bold clamp(19px,5vmin,30px) Arial;background:linear-gradient(#fff4,transparent 45%,#0004),var(--color);box-shadow:0 4px 0 #09061ec7,inset 0 -4px #0003}
+.act-btn small{font:bold clamp(8px,2vmin,11px) Arial;pointer-events:none}
+.attack{--color:#e12544;bottom:0;right:0}
+.jump{--color:#176de7;bottom:0;left:3%}
+.special{--color:#ffbd19;color:#1d1034;top:3%;right:5%}
+.interact{--color:#098f69;top:3%;left:0}
+#touch-controls .act-btn.active{transform:scale(.91);filter:brightness(1.5)}
+#touch-controls .charged{box-shadow:0 0 16px 6px gold}
+@media(orientation:portrait){
+ #cabinet{width:min(82vw,45dvh);left:50%;top:8%;transform:translateX(-50%)}
+ #cabinet h1{font-size:min(19vw,12dvh);margin-bottom:4vmin}
+ #main-menu button{height:5.5dvh;font-size:clamp(13px,2dvh,21px)}
+ #lineup{width:min(94vw,57dvh);right:50%;transform:translateX(50%);bottom:7%}
+ #title-screen header b,#title-screen footer small{display:none}
+ #title-screen header,#title-screen footer{justify-content:center;height:6%;letter-spacing:0}
+ #title-screen header{padding-top:env(safe-area-inset-top)}
+ #title-screen footer{padding-bottom:env(safe-area-inset-bottom)}
+ .demo #lineup{bottom:34%}
+ #load-status{margin-top:1.2vmin}
+ #touch-controls:before{content:"GIRE O CELULAR PARA JOGAR NA HORIZONTAL";position:absolute;top:20%;width:100%;text-align:center;font:bold 12px monospace}
+}
+@media(max-height:400px) and (orientation:landscape){
+ #cabinet h1{font-size:14dvh;margin-bottom:4dvh}
+ #main-menu{gap:1dvh}
+ #main-menu button{height:10dvh;font-size:12px}
+ #load-status{margin-top:1.5dvh}
+}
+@media(prefers-reduced-motion:reduce){#street,#cabinet strong:after{animation:none}}
+@media(max-height:400px) and (orientation:landscape){
+ #cabinet{transform:translateY(-50%)}
+ #main-menu button{height:9.7dvh}
+ #load-status{font-size:10px}
+}
+#main-menu button:hover:not(.active){color:white}
+#retry-load{position:fixed;bottom:0;right:0;background:#ffcf39;padding:6px;z-index:1}
+#street:after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 71%,#873bb83b 82%,#ff792634),radial-gradient(ellipse at 66% 40%,#ff597126,transparent 27%);animation:glow 3.6s steps(4) infinite alternate}
+@keyframes glow{50%,65%{opacity:.24}60%,100%{opacity:1}}
+@media(prefers-reduced-motion:reduce){#street:after{animation:none}}
+@media(max-height:400px) and (orientation:landscape){
+ #cabinet h1{font-size:13dvh;margin-bottom:3dvh}
+ #cabinet{transform:translateY(-49%)}
+}
+@media(max-height:340px) and (orientation:landscape){
+ #main-menu button{height:9dvh}
+ #title-screen header,#title-screen footer{height:8%;font-size:9px}
+}
+@media(orientation:portrait) and (max-aspect-ratio:1/2){
+ #title-screen header{padding-top:0;top:env(safe-area-inset-top)}
+ #cabinet{top:calc(8% + env(safe-area-inset-top))}
+}

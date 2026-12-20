@@ -1,6 +1,9 @@
 const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d',{alpha:false});
-const lite = location.search === '?leve=1' || navigator.maxTouchPoints > 0 || matchMedia('(pointer: coarse)').matches;
+const mobileDevice = location.search === '?leve=1' || navigator.maxTouchPoints > 0 || matchMedia('(pointer: coarse)').matches;
+let lite = mobileDevice;
+try { lite = location.search==='?leve=1'||(localStorage.getItem('ta.lite')??String(mobileDevice))==='true'; } catch {}
+let paused=false;
 const VIEW_W=960, VIEW_H=540;
 if(lite){
   canvas.width=720;canvas.height=405;
@@ -478,21 +481,6 @@ function loadCandidateSequence(item, idx = 0) {
 // 4. CONTROLE DE VOLUME (SOMENTE MENU INICIAL) + MOBILE UI
 // ==========================================
 function ensureAudioAndMobileControls() {
-  const titleScreen = document.getElementById('title-screen');
-  if (titleScreen && !document.getElementById('title-music-vol-control-box')) {
-    const box = document.createElement('div');
-    box.id = 'title-music-vol-control-box';
-    box.style.cssText = 'margin:12px auto 0;max-width:380px;padding:8px 12px;background:rgba(10,6,24,0.88);border:2px solid #ffcc00;border-radius:6px;text-align:center;';
-    box.innerHTML = `
-      <div style="font-size:8px;color:#ffcc00;margin-bottom:6px;">VOLUME DA MÚSICA: <span id="title-music-val">${Settings.musicVolume}%</span></div>
-      <div style="display:flex;align-items:center;gap:8px;justify-content:center;">
-        <button id="btn-title-music-mute" type="button" style="padding:5px 8px;font-family:'Press Start 2P',monospace;font-size:7px;cursor:pointer;background:#1e293b;color:#fff;border:1px solid #94a3b8;">${Settings.musicVolume === 0 ? 'ATIVAR' : 'MUDO'}</button>
-        <input id="title-music-slider" type="range" min="0" max="100" step="1" value="${Settings.musicVolume}" style="flex:1;max-width:220px;cursor:pointer;" />
-      </div>
-    `;
-    titleScreen.appendChild(box);
-  }
-
   const cfgScreen = document.getElementById('config-screen');
   if (cfgScreen && !document.getElementById('music-vol-control-box')) {
     const box = document.createElement('div');
@@ -546,14 +534,6 @@ function ensureAudioAndMobileControls() {
         }
       });
     }
-  });
-
-  const actionButtons = Array.from(document.querySelectorAll('#touch-controls [data-key="KeyK"], #touch-controls [data-key="KeyJ"], #touch-controls [data-key="KeyL"], .touch-action, .btn-jump, .btn-attack, .btn-special'));
-  actionButtons.forEach((btn) => {
-    btn.style.minWidth = lite?'50px':'68px';
-    btn.style.minHeight = lite?'50px':'68px';
-    btn.style.margin = '4px';
-    btn.style.fontSize = '10px';
   });
 
   syncVolumeControlsUI();
@@ -1208,6 +1188,7 @@ function updateMenuSelection() {
 }
 
 function handleMenuAction(action) {
+  if(action==='extras')return showExtras();
   if(action==='ranking') return browseRanks();
   if((action==='1p'||action==='2p') && !readyToPlay() && !byId('title-screen').classList.contains('hidden')) {
     byId('load-status').textContent = failedImages.size ? 'TOQUE EM TENTAR NOVAMENTE' : 'AGUARDE O CARREGAMENTO • '+Assets.loadedCount+'/'+loadGoal;
@@ -1279,7 +1260,7 @@ function applyTouchVisibility() {
   if (!Game.running) tc.style.display = 'none';
   else if (Settings.touchMode === 'LIGADO') tc.style.display = 'block';
   else if (Settings.touchMode === 'DESLIGADO') tc.style.display = 'none';
-  else tc.style.display = lite || matchMedia('(any-pointer: coarse)').matches || navigator.maxTouchPoints > 0 ? 'block' : 'none';
+  else tc.style.display = mobileDevice || matchMedia('(any-pointer: coarse)').matches || navigator.maxTouchPoints > 0 ? 'block' : 'none';
 }
 
 document.getElementById('btn-back-title').onclick = () => {
@@ -1469,7 +1450,7 @@ function dispatchActionKey(code) {
 }
 
 window.addEventListener('keydown', e => {
-  if(e.target?.tagName==='INPUT' || !byId('end-screen').classList.contains('hidden')) return;
+  if(paused || e.target?.closest?.('dialog,select') || e.target?.tagName==='INPUT' || !byId('end-screen').classList.contains('hidden')) return;
   const wasDown = Boolean(Keys[e.code]);
   Keys[e.code] = true;
   if (!wasDown) {
@@ -1487,7 +1468,7 @@ window.addEventListener('keydown', e => {
       updateMenuSelection();
       AudioFX.menuMove();
     } else if (e.code === 'Enter' || e.code === 'Space') {
-      handleMenuAction(menuButtons[menuIndex].dataset.action);
+      e.preventDefault(); handleMenuAction(menuButtons[menuIndex].dataset.action);
     }
   }
 
@@ -1512,6 +1493,7 @@ document.querySelectorAll('[data-key]').forEach(btn => {
     Keys[code] = true;
     btn.classList.add('active');
     if (!wasDown) {
+      window.tapFeedback?.();
       dispatchActionKey(code);
     }
     SocketMP.emitInput(Keys);
@@ -2275,7 +2257,7 @@ function update() {
       if (allSixDefeated) {
         Game.bossDefeated = true;
         Game.santanderUnlocked = true;
-        document.getElementById('btn-touch-enter').classList.remove('hidden');
+        /* Interação exibida perto da porta. */
         spawnFloatingText('6 CHEFES DERROTADOS! VÁ ATÉ O SANTANDER (BG 12)!', Game.cameraX + VIEW_W * 0.5, 255, '#4dff88');
       } else if (Game.currentWave < activeWaves.length) {
         spawnFloatingText('GO! →', Game.cameraX + VIEW_W * 0.78, 255, '#ffcc00');
@@ -2294,7 +2276,7 @@ function update() {
       }
     }
     if (Game.santanderUnlocked) {
-      document.getElementById('btn-touch-enter').classList.remove('hidden');
+      /* Interação exibida perto da porta. */
     }
   }
 
@@ -3124,6 +3106,7 @@ const STEP = 1000 / 60;
 let accumulated = 0, lastFrame = null, frameId;
 function gameLoop(now) {
   if (!Game.running) return;
+  if(paused){lastFrame=now;frameId=requestAnimationFrame(gameLoop);return;}
   accumulated += lastFrame === null ? STEP : Math.min(100, now - lastFrame);
   lastFrame = now;
   if (accumulated + 1e-7 >= STEP) {
@@ -3134,11 +3117,13 @@ function gameLoop(now) {
     if (!lite || now-lastDraw>=32) {
       lastDraw=Number.isFinite(lastDraw) && now-lastDraw<65 ? lastDraw+1000/30 : now;
       draw();
+      window.refreshPad?.();
     }
   }
   if (Game.running) frameId = requestAnimationFrame(gameLoop);
 }
 function resetControls(){
+  window.resetStick?.();
   heldButtons.forEach(set=>set.clear());
   document.querySelectorAll('[data-key].active').forEach(btn=>btn.classList.remove('active'));
   enterUntil=0;
