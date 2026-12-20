@@ -7,6 +7,14 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <title>TAKE ADVENTURE</title>
   <link rel="stylesheet" href="style.css?v=15" />
+  <style>
+    html, body, #game-wrapper { overscroll-behavior: none; }
+    button, input, #team { touch-action: manipulation; }
+    #gameCanvas, #touch-controls, #touch-controls *, #pause, #exit-room {
+      touch-action: none;
+      -webkit-touch-callout: none;
+    }
+  </style>
 </head>
 <body>
   <div id="game-wrapper">
@@ -30,7 +38,7 @@
         <button hidden id="retry-load">TENTAR NOVAMENTE</button><span id="load-status">CARREGANDO…</span>
       </section>
       <div id="demo-hint">DEMONSTRAÇÃO • TOQUE OU PRESSIONE UMA TECLA</div>
-      <footer><span id="marquee">★ DESAFIO • COMPLETE A FASE EM MENOS DE 4 MIN</span><small>LU­CAS VALARIO • V1.5</small></footer>
+      <footer><span id="marquee">★ DESAFIO • COMPLETE A FASE EM MENOS DE 4 MIN</span><small>LU­CAS VALARIO • V1.5.1</small></footer>
     </div>
     <dialog id="extras"><h2>★ CONQUISTAS</h2><p id="medals"></p><form method="dialog"><button class="arcade-btn primary">VOLTAR</button></form></dialog>
     <button hidden id="pause" aria-label="Pausar ou abrir menu">Ⅱ</button>
@@ -148,5 +156,28 @@
   <script src="/socket.io/socket.io.js"></script>
   <script src="game.js?v=15"></script>
   <script src="arcade.js?v=15"></script>
+  <script>
+    // O combate usa eventos de ponteiro ou toque diretamente. Evite o zoom
+    // nativo sem cancelar cliques dos menus, rolagem ou digitação.
+    (() => {
+      const surface = '#gameCanvas, #touch-controls';
+      const blockZoom = event => {
+        if (event.cancelable && event.target.closest?.(surface)) event.preventDefault();
+      };
+      for (const type of ['touchstart', 'touchmove', 'touchend', 'dblclick']) {
+        for (const el of document.querySelectorAll(surface)) {
+          el.addEventListener(type, blockZoom, { passive: false, capture: true });
+        }
+      }
+      // Safari também envia gestos de pinça para o documento.
+      for (const type of ['gesturestart', 'gesturechange']) {
+        document.addEventListener(type, event => {
+          if (Game.running && !document.querySelector('dialog[open]') && event.cancelable) {
+            event.preventDefault();
+          }
+        }, { passive: false, capture: true });
+      }
+    })();
+  </script>
 </body>
 </html>
