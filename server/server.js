@@ -257,6 +257,8 @@ function recordResult(entry) {
   const list = boards[entry.mode];
   const existing=list.find(v=>v.id===entry.id);
   if(existing)return existing;
+  const best=list[0];
+  entry.record=!best || entry.score>best.score || (entry.score===best.score && entry.ms<best.ms);
   list.push(entry);
   list.sort((a,b)=>b.score-a.score || a.ms-b.ms);
   if(list.length>10)list.length=10;
@@ -952,6 +954,7 @@ io.on('connection', (socket) => {
       lives: pState.lives,
       sp: pState.sp,
       state: pState.state,
+      stateTimer:pState.stateTimer,stateMaxTimer:pState.stateMaxTimer,
       invuln: pState.invuln
     };
     // Player states are included in the next 20 Hz room snapshot.

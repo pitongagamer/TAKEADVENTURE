@@ -14,7 +14,7 @@ ctx.imageSmoothingEnabled = false;
 // 1. CONFIGURAÇÕES, ÁUDIO E MÚSICAS
 // ==========================================
 const MUSIC_VOL_STORAGE_KEY = 'take_adventure_music_volume_v1';
-const PRADO_UNLOCK_STORAGE_KEY = 'take_adventure_prado_unlocked_v1';
+const PRADO_UNLOCK_STORAGE_KEY = 'take_adventure_prado_record_v2';
 
 function loadSavedMusicVolume() {
   try {
@@ -933,6 +933,8 @@ const SocketMP = {
           targetPl.lives = pState.lives ?? targetPl.lives;
           targetPl.sp = pState.sp ?? targetPl.sp;
           targetPl.state = pState.state ?? targetPl.state;
+          targetPl.stateTimer = pState.stateTimer ?? 0;
+          targetPl.stateMaxTimer = pState.stateMaxTimer ?? (targetPl.state==='attack'?22:46);
           targetPl.invuln = pState.invuln ?? targetPl.invuln;
         });
       }
@@ -1109,6 +1111,7 @@ const SocketMP = {
       lives: p.lives,
       sp: p.sp,
       state: p.state,
+      stateTimer:p.stateTimer, stateMaxTimer:p.stateMaxTimer,
       invuln: p.invuln
     });
   },
@@ -1337,7 +1340,7 @@ function renderCharCards() {
       if (lockedByOther) return;
       if (isSecretLocked) {
         AudioFX.menuMove();
-        SocketMP.setStatus('PRADO BLOQUEADO — CONCLUA A CAMPANHA (6 CHEFES + SANTANDER BG 12)');
+        SocketMP.setStatus('PRADO • REGISTRE UM NOVO 1º LUGAR NO RANKING');
         return;
       }
 
@@ -1383,8 +1386,8 @@ function renderCharCards() {
     }
 
     const displayName = isSecretLocked ? '🔒 ??? (PRADO)' : hero.name;
-    const displayRole = isSecretLocked ? 'BLOQUEADO — ZERE NO SANTANDER' : hero.role;
-    const displayVehicle = isSecretLocked ? '🔒 APÓS 6 CHEFES + BG 12' : `★ ${hero.vehicle}`;
+    const displayRole = isSecretLocked ? 'BLOQUEADO • BATA O RECORDE' : hero.role;
+    const displayVehicle = isSecretLocked ? '🔒 NOVO 1º NO RANKING' : `★ ${hero.vehicle}`;
 
     card.innerHTML = `
       ${badgeHTML}
@@ -1498,6 +1501,7 @@ window.addEventListener('keyup', e => {
   SocketMP.emitInput(Keys);
 });
 
+const heldButtons=[];
 document.querySelectorAll('[data-key]').forEach(btn => {
   const code = btn.getAttribute('data-key');
   const press = (e) => {
@@ -1518,12 +1522,28 @@ document.querySelectorAll('[data-key]').forEach(btn => {
     btn.classList.remove('active');
     SocketMP.emitInput(Keys);
   };
-  btn.addEventListener('touchstart', press, { passive: false });
-  btn.addEventListener('touchend', release, { passive: false });
-  btn.addEventListener('touchcancel', release, { passive: false });
-  btn.addEventListener('mousedown', press);
-  btn.addEventListener('mouseup', release);
-  btn.addEventListener('mouseleave', release);
+  if(window.PointerEvent){
+    const held = new Set();
+    heldButtons.push(held);
+    btn.addEventListener('pointerdown',e=>{
+      if(!Game.running)return;
+      held.add(e.pointerId);
+      if(btn.hasPointerCapture && !btn.hasPointerCapture(e.pointerId)) btn.setPointerCapture(e.pointerId);
+      press(e);
+    });
+    for(const event of ['pointerup','pointercancel','lostpointercapture']){
+      btn.addEventListener(event,e=>{
+        if(held.delete(e.pointerId) && held.size===0)release(e);
+      });
+    }
+  }else{
+    btn.addEventListener('touchstart', press,{passive:false});
+    btn.addEventListener('touchend', release,{passive:false});
+    btn.addEventListener('touchcancel', release,{passive:false});
+    btn.addEventListener('mousedown',press);
+    btn.addEventListener('mouseup',release);
+    btn.addEventListener('mouseleave',release);
+  }
 });
 
 // ==========================================
@@ -1795,9 +1815,9 @@ function startGame(fromMatchStartEvent = false, rosterPlayers = null) {
   let activePlayers = [];
   if (gameMode === '2p' && SocketMP.connected && Array.isArray(rosterPlayers) && rosterPlayers.length >= 1) {
     activePlayers = rosterPlayers.slice(0, 5).map((rp, i) => {
-      const hIdx = typeof rp.confirmedHeroIdx === 'number' && HEROES[rp.confirmedHeroIdx] && !(HEROES[rp.confirmedHeroIdx].secret && !isPradoUnlocked())
+      const hIdx = typeof rp.confirmedHeroIdx === 'number' && HEROES[rp.confirmedHeroIdx] && (rp.id!==SocketMP.myId || !HEROES[rp.confirmedHeroIdx].secret || isPradoUnlocked())
         ? rp.confirmedHeroIdx
-        : (typeof rp.draftHeroIdx === 'number' && HEROES[rp.draftHeroIdx] && !(HEROES[rp.draftHeroIdx].secret && !isPradoUnlocked()) ? rp.draftHeroIdx : i % 5);
+        : (typeof rp.draftHeroIdx === 'number' && HEROES[rp.draftHeroIdx] && (rp.id!==SocketMP.myId || !HEROES[rp.draftHeroIdx].secret || isPradoUnlocked()) ? rp.draftHeroIdx : i % 5);
       const slotNum = rp.slot || i + 1;
       const entity = createPlayerEntity(hIdx, slotNum, 160 + i * 26, 395 + i * 22);
       entity.socketId = rp.id;
@@ -1842,6 +1862,7 @@ function startGame(fromMatchStartEvent = false, rosterPlayers = null) {
     floatingTexts: []
   };
 
+  resetControls();
   runStart=performance.now();
   runId=makeId();lastFinishRequest=-Infinity;
   lastDraw=-Infinity;
@@ -1996,6 +2017,7 @@ function updatePlayer(p) {
   p.animTick++;
   if (p.invuln > 0) p.invuln--;
 
+  if (p.stateTimer <= 0 && ['hurt','attack','special'].includes(p.state)) p.state=p.z>0?'jump':'idle';
   if (p.stateTimer > 0) {
     p.stateTimer--;
     if (p.state === 'special') {
@@ -2468,6 +2490,7 @@ function update() {
         spawnHitParticles(b.x, b.y - 12, '#f97316');
 
         alivePlayers.forEach(pl => {
+          if(isServerAuthoritativeEnemies && pl.socketId!==SocketMP.myId)return;
           if (pl.invuln === 0 && Math.hypot(pl.x - b.x, pl.y - b.y) < 68 && pl.z < 30) {
             const bDmg = b.power || 24;
             pl.hp -= bDmg;
@@ -2483,6 +2506,7 @@ function update() {
                 pl.invuln = 90;
               }
             }
+            if(isServerAuthoritativeEnemies) SocketMP.emitPlayerSync(pl,true);
           }
         });
       }
@@ -2653,9 +2677,9 @@ function drawSinglePlayer(p) {
 
     let f;
     if (p.state === 'attack' || p.state === 'special') {
-      const progress = 1 - (p.stateTimer / p.stateMaxTimer);
+      const progress = Math.max(0, Math.min(1, 1 - (p.stateTimer || 0) / Math.max(1,p.stateMaxTimer || 1)));
       const idx = Math.min(frames.length - 1, Math.floor(progress * frames.length));
-      f = frames[idx];
+      f = frames[idx] || frames[0];
     } else if (p.state === 'idle') {
       f = frames[0];
     } else {
@@ -3044,9 +3068,9 @@ function showWin(result,canSubmit){
   Game.running=false;Game.score=result.score;
   currentResult=result;
   byId('exit-room').hidden=true;applyTouchVisibility();
-  setPradoUnlocked(true);AudioFX.unlock();MusicFX.playIntro();
+  AudioFX.unlock();MusicFX.playIntro();
   byId('end-title').textContent='FASE 1 CONCLUÍDA!';
-  byId('end-subtitle').textContent='6/6 CHEFES • PRADO DESBLOQUEADO';
+  byId('end-subtitle').textContent='6/6 CHEFES • REGISTRE SEU RESULTADO';
   byId('end-score').textContent='SCORE '+result.score+'   •   TEMPO '+clock(result.ms);
   byId('results').hidden=false;byId('team-form').hidden=!canSubmit;
   byId('team').value='';byId('save-team').disabled=false;
@@ -3057,6 +3081,15 @@ function showWin(result,canSubmit){
 }
 function registered(row){
   if(currentResult?.id!==row.id)return;
+  if(currentResult.saved)return;
+  const best=sortedRows(localRows(row.mode))[0];
+  const newRecord=row.record===true && (!best || best.id===row.id || row.score>best.score || (row.score===best.score && row.ms<best.ms));
+  if(newRecord){
+    setPradoUnlocked(true);
+    byId('end-subtitle').textContent='NOVO RECORDE • PRADO DESBLOQUEADO!';
+  }else if(!isPradoUnlocked()){
+    byId('end-subtitle').textContent='PRADO BLOQUEADO • BATA O 1º LUGAR';
+  }
   currentResult.saved=true;keepRow(row);byId('team-form').hidden=true;
   byId('rank-note').textContent='Time registrado • '+row.name;
   ranking(row.mode);
@@ -3105,12 +3138,18 @@ function gameLoop(now) {
   }
   if (Game.running) frameId = requestAnimationFrame(gameLoop);
 }
-window.addEventListener('blur', () => {
+function resetControls(){
+  heldButtons.forEach(set=>set.clear());
+  document.querySelectorAll('[data-key].active').forEach(btn=>btn.classList.remove('active'));
+  enterUntil=0;
   for (const key of Object.keys(Keys)) Keys[key] = false;
   localPendingActions.attack = localPendingActions.special = false;
   SocketMP.emitInput(Keys);
-});
-document.addEventListener('visibilitychange', () => { lastFrame = null; });
+}
+window.addEventListener('blur',resetControls);
+window.addEventListener('pagehide',resetControls);
+window.addEventListener('orientationchange',resetControls);
+document.addEventListener('visibilitychange', () => { lastFrame = null; resetControls(); });
 ensureAudioAndMobileControls();
 MusicFX.applyVolume();
 renderCharCards();
