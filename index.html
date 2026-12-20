@@ -6,10 +6,11 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <title>TAKE ADVENTURE</title>
-  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="style.css?v=12" />
 </head>
 <body>
   <div id="game-wrapper">
+    <button hidden id="exit-room">◀ SALAS</button>
     <canvas id="gameCanvas" width="960" height="540"></canvas>
 
     <!-- 1. TELA INICIAL (TITLE SCREEN) -->
@@ -18,7 +19,7 @@
       <div class="logo-box">
         <div class="logo-tag">ARCADE EDITION 16-BIT</div>
         <h1 class="main-logo">TAKE<br><span>ADVENTURE</span></h1>
-        <p class="logo-sub">- VERSION 1.1.1</p>
+        <p class="logo-sub">- VERSION 1.2</p>
       </div>
 
       <div class="main-menu" id="main-menu">
@@ -72,10 +73,11 @@
       <div id="mp-lobby-bar" class="mp-lobby-bar hidden">
         <div class="mp-room-row">
           <button id="mp-create" type="button" class="arcade-btn primary">+ CRIAR SALA</button>
-          <label for="mp-room-input">CÓDIGO</label>
-          <input id="mp-room-input" type="text" placeholder="Ex. ABC123" maxlength="12" autocomplete="off" />
-          <button id="btn-mp-connect" type="button" class="arcade-btn secondary">ENTRAR COM CÓDIGO</button>
+          <label for="mp-room-input">SALA</label>
+          <input id="mp-room-input" type="text" placeholder="1, 2, 3…" inputmode="numeric" maxlength="6" autocomplete="off" />
+          <button id="btn-mp-connect" type="button" class="arcade-btn secondary">ENTRAR</button>
         </div>
+        <section id="online-list"><strong>SERVIDOR 1 • SALAS ONLINE</strong><div id="room-directory">ATUALIZANDO…</div>Retome no mesmo navegador em até 5 minutos.</section>
         <div id="mp-status-text" class="mp-status">AGUARDANDO PAREAMENTO...</div>
         <div id="mp-lobby-details" class="mp-lobby-details">SALA SANTANDER01 • JOGADORES: 0/5 • ANFITRIÃO: P1</div>
         <div class="mp-lobby-actions">
@@ -132,6 +134,6 @@
   </script>
 
   <script src="/socket.io/socket.io.js"></script>
-  <script src="game.js"></script>
+  <script src="game.js?v=12"></script>
 </body>
 </html>

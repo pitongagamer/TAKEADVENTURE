@@ -455,3 +455,10 @@ body {
 #mp-room-input {font:bold 18px monospace; width:155px;text-align:center;text-transform:uppercase}
 #btn-mp-host-start:enabled {background:#56f6a7;color:#091124;border-color:white}
 #mp-lobby-bar button:disabled {opacity:.7;cursor:not-allowed}
+
+#online-list{width:100%;font: bold 14px Arial;color:#bdeaff;line-height:1.6}
+#room-directory{display:grid;gap:6px;max-height:190px;overflow:auto;margin:8px auto;touch-action:pan-y}
+#room-directory button,#exit-room{background:#142647;color:#59ffd2;border:1px solid #44d2ff;font:bold 15px monospace;cursor:pointer;padding:10px;border-radius:6px}
+#room-directory button:disabled{color:#ccc}
+#exit-room{position:fixed;top:2px;right:4px;z-index:40;font-size:12px;padding:6px}
+@media(pointer:coarse){#exit-room{right:auto;left:2px;top:42%}}

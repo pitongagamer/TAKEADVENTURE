@@ -172,7 +172,7 @@ function buildServerWaves(playerCount = 1) {
     ]
   });
 
-  return waves;
+  return waves.sort((a,b)=>a.triggerX-b.triggerX);
 }
 
 function buildServerPickups() {
@@ -249,11 +249,18 @@ function normalizeEnemyStateForClient(en) {
 }
 
 const rooms = new Map();
+const {randomUUID} = require('node:crypto');
+app.get('/rooms-online', (req,res) => {
+  res.set('Cache-Control','no-store').json([...rooms.values()].filter(r=>/^\d+$/.test(r.id)).map(r=>({
+    id:r.id, edition:r.edition, reserved:[...r.seats.values()].map(s=>s.seat), count:r.players.length, started:r.started,
+    bg:Math.min(12,1+Math.floor((r.stageState.cameraX+480)/CHUNK_WIDTH))
+  })).sort((a,b)=>a.id-b.id));
+});
 
 function getOrCreateRoom(roomId) {
   if (!rooms.has(roomId)) {
     rooms.set(roomId, {
-      id: roomId,
+      id: roomId, edition:randomUUID(), seats:new Map(),
       hostId: null,
       started: false,
       players: [],
@@ -405,7 +412,7 @@ function spawnWaveInRoom(room, waveIdx) {
       dropProgress: s.isBoss ? 0 : 1,
       landed: !s.isBoss,
       unlockDoorOnClear: Boolean(wave.unlockDoor),
-      x: s.x,
+      x: Math.min(wave.lockX+905-(idx%4)*37, Math.max(wave.lockX+55+(idx%4)*37, s.x)),
       y: Math.max(LANE_TOP, Math.min(LANE_BOTTOM, s.y)),
       z: s.isBoss ? 320 : 0,
       facing: s.entrySide === 'left' ? 1 : -1,
@@ -581,7 +588,7 @@ function stepServerRoomEnemies(room, dtMs) {
     });
 
     en.y = Math.max(LANE_TOP, Math.min(LANE_BOTTOM, en.y));
-    en.x = Math.max(40, Math.min(WORLD_WIDTH - 60, en.x));
+    en.x = Math.max(room.stageState.cameraX+44, Math.min(room.stageState.cameraX+916, en.x));
   });
 
   room.enemies = room.enemies.filter((en) => {
@@ -623,8 +630,13 @@ function stepServerRoomEnemies(room, dtMs) {
 
 setInterval(() => {
   rooms.forEach((room) => {
-    if (!room.started) return;
     const now = Date.now();
+    for (const [id,seat] of room.seats) if (seat.until <= now) room.seats.delete(id);
+    if (!room.players.length) {
+      if (!room.seats.size) rooms.delete(room.id);
+      return;
+    }
+    if (!room.started) return;
     const dtMs = Math.min(250, Math.max(10, now - (room.lastServerStepTime || now)));
     room.lastServerStepTime = now;
 
@@ -655,13 +667,21 @@ setInterval(() => {
 io.on('connection', (socket) => {
   let currentRoomId = null;
 
-  socket.on('join_room', ({ roomId, intent }) => {
-    const cleanRoom = String(roomId || 'SANTANDER01').trim().toUpperCase().slice(0, 12) || 'SANTANDER01';
-    if (intent === 'create' && rooms.has(cleanRoom)) return socket.emit('room_error', 'CÓDIGO EM USO. CLIQUE EM CRIAR SALA NOVAMENTE.');
-    if (intent === 'join' && !rooms.has(cleanRoom)) return socket.emit('room_error', 'SALA NÃO ENCONTRADA. CONFIRA O CÓDIGO.');
-    if (intent === 'join' && rooms.get(cleanRoom).started) return socket.emit('room_error', 'PARTIDA EM ANDAMENTO. CRIE OUTRA SALA.');
+  let seatId = randomUUID(), seat = randomUUID(), finished = false;
+  socket.on('finish_room', () => {finished = true;});
+  socket.on('join_room', ({roomId,intent,ticket}) => {
+    let cleanRoom = String(roomId || '').trim();
+    if (intent === 'create') {
+      let n=1;
+      while (rooms.has(String(n))) n++;
+      cleanRoom=String(n);
+    } else if (!/^\d{1,6}$/.test(cleanRoom) || !rooms.has(cleanRoom)) {
+      return socket.emit('room_error','SALA NÃO ENCONTRADA. ATUALIZE A LISTA.');
+    }
     const room = getOrCreateRoom(cleanRoom);
-
+    const saved = room.seats.get(ticket);
+    if (room.started && (!saved || saved.until<=Date.now())) return socket.emit('room_error','PARTIDA EM ANDAMENTO OU PRAZO DE RETORNO ENCERRADO.');
+    finished=false;
     const existingIndex = room.players.findIndex((p) => p.id === socket.id);
 
     if (existingIndex === -1 && room.players.length >= MAX_PLAYERS) {
@@ -708,11 +728,18 @@ io.on('connection', (socket) => {
       });
     }
 
+    if (saved) {
+      room.seats.delete(ticket);
+      const current = room.players.find(p=>p.id===socket.id);
+      Object.assign(current,saved.player,{id:socket.id});
+      if (saved.state) room.playerStates[socket.id]={...saved.state,playerId:socket.id};
+      room.lastServerStepTime=Date.now();
+    }
     reassignSlotsAndHost(room);
     const selfPlayer = room.players.find((p) => p.id === socket.id);
 
     socket.emit('joined_room', {
-      roomId: cleanRoom,
+      roomId: cleanRoom, ticket:seatId, seat, edition:room.edition,
       slot: selfPlayer.slot,
       label: selfPlayer.label,
       color: selfPlayer.color,
@@ -720,6 +747,10 @@ io.on('connection', (socket) => {
       playerId: socket.id
     });
     broadcastLobbyState(room);
+    if (saved) {
+      socket.emit('resume_match',{players:room.players,stage:room.stageState,states:room.playerStates,pickups:room.pickups,bombs:room.bombs});
+      broadcastEnemiesState(room);
+    }
   });
 
   socket.on('select_hero', ({ heroIdx }) => {
@@ -791,6 +822,7 @@ io.on('connection', (socket) => {
     if (!currentRoomId || !rooms.has(currentRoomId)) return;
     const room = rooms.get(currentRoomId);
 
+    if (room.started) return;
     if (room.hostId !== socket.id) {
       socket.emit('not_host');
       return;
@@ -978,30 +1010,16 @@ io.on('connection', (socket) => {
     }
 
     const wavesList = Array.isArray(room.matchWaves) ? room.matchWaves : buildServerWaves(room.matchPlayerCount || 1);
-    const aliveEnemies = room.enemies.filter((e) => e.state !== 'dead');
-
-    if (snapshot) {
-      const shouldUnlock = aliveEnemies.length === 0;
-      const nextWave = shouldUnlock && room.stageState.cameraLocked
-        ? room.stageState.currentWave + 1
-        : (snapshot.currentWave ?? room.stageState.currentWave);
-
-      room.stageState = {
-        ...room.stageState,
-        cameraX: snapshot.cameraX ?? room.stageState.cameraX,
-        cameraLocked: shouldUnlock ? false : (snapshot.cameraLocked ?? room.stageState.cameraLocked),
-        currentWave: nextWave,
-        score: snapshot.score ?? room.stageState.score,
-        defeatedBossCount: Object.keys(room.defeatedBossKeys).length,
-        bossDefeated: Object.keys(room.defeatedBossKeys).length >= 6,
-        santanderUnlocked: Object.keys(room.defeatedBossKeys).length >= 6,
-        matchPlayerCount: room.matchPlayerCount || 1
-      };
-
-      const wave = wavesList[room.stageState.currentWave];
-      if (!room.stageState.cameraLocked && wave && leadX >= wave.triggerX) {
-        room.stageState.cameraLocked = true;
-        spawnWaveInRoom(room, room.stageState.currentWave);
+    // World progress belongs to the room. A late host update must never replay a cleared wave.
+    const stage=room.stageState;
+    if (!stage.cameraLocked) {
+      const wave=wavesList[stage.currentWave];
+      stage.cameraX=Math.max(stage.cameraX,Math.min(WORLD_WIDTH-960,leadX-336));
+      if (wave && leadX>=wave.triggerX) {
+        stage.cameraX=wave.lockX;
+        stage.cameraLocked=true;
+        spawnWaveInRoom(room,stage.currentWave);
+        broadcastEnemiesState(room);
       }
     }
 
@@ -1011,10 +1029,14 @@ io.on('connection', (socket) => {
   socket.on('disconnect', () => {
     if (!currentRoomId || !rooms.has(currentRoomId)) return;
     const room = rooms.get(currentRoomId);
+    const player=room.players.find(p=>p.id===socket.id);
+    if (room.started && player && !finished) {
+      room.seats.set(seatId,{seat,player,state:room.playerStates[socket.id],until:Date.now()+300000});
+    }
     room.players = room.players.filter((p) => p.id !== socket.id);
     delete room.playerStates[socket.id];
 
-    if (room.players.length === 0) {
+    if (!room.players.length && !room.seats.size) {
       rooms.delete(currentRoomId);
     } else {
       reassignSlotsAndHost(room);

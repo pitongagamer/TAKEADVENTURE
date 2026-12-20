@@ -364,94 +364,64 @@ function normBox(img, nx, ny, nw, nh) {
   return { x, y, w, h };
 }
 
-function buildPedroStyleAnimations(img) {
-  const b = (nx, ny, nw, nh) => normBox(img, nx, ny, nw, nh);
-  const sliceRow = (ry, rh, count) => {
-    const arr = [];
-    const step = 1 / count;
-    for (let i = 0; i < count; i++) {
-      arr.push(b(i * step + step * 0.08, ry, step * 0.84, rh));
-    }
-    return arr;
-  };
-
-  const r0 = sliceRow(0.015, 0.175, 14);
-  const r1 = sliceRow(0.215, 0.195, 13);
-  const r2 = sliceRow(0.432, 0.178, 14);
-  const r3 = sliceRow(0.640, 0.178, 12);
-  const r4 = sliceRow(0.832, 0.158, 7);
-
-  return {
-    idle: [r0[0]],
-    walk: [r0[4], r0[5], r0[6], r0[7]],
-    jump: [r1[4], r1[5], r1[7], r1[8]],
-    attack: [r2[2], r2[3], r2[4], r2[6], r2[7]],
-    hurt: [r3[0], r3[1], r3[2]],
-    special: [r4[1], r4[2], r4[3], r4[4]]
-  };
-}
-
-function buildPlinioAnimations(img) {
-  const b = (nx, ny, nw, nh) => normBox(img, nx, ny, nw, nh);
-  const sliceRow = (ry, rh, count) => {
-    const arr = [];
-    const step = 1 / count;
-    for (let i = 0; i < count; i++) {
-      arr.push(b(i * step + step * 0.08, ry, step * 0.84, rh));
-    }
-    return arr;
-  };
-
-  const r0 = sliceRow(0.015, 0.175, 14);
-  const r1 = sliceRow(0.215, 0.195, 13);
-  const r2 = sliceRow(0.432, 0.178, 14);
-  const r3 = sliceRow(0.640, 0.178, 12);
-  const r4 = sliceRow(0.832, 0.158, 7);
-
-  return {
-    idle: [r0[0]],
-    walk: [r0[4], r0[5], r0[6], r0[7]],
-    jump: [r1[4], r1[5], r1[7], r1[8]],
-    attack: [r2[2], r2[3], r2[4], r2[6], r2[7]],
-    hurt: [r3[0], r3[1], r3[2]],
-    special: [r4[1], r4[2], r4[3], r4[4]]
-  };
+const heroFrames = {"lucao_sheet":{"idle":[[29,12,100,168],[155,12,101,168]] ,
+"walk":[[533,11,113,170],[671,12,75,171],[778,11,83,172],[876,10,94,171]] ,
+"jump":[[448,217,116,153],[579,211,107,136],[712,199,111,157],[849,214,110,147]] ,
+"attack":[[243,404,112,151],[363,404,137,152],[495,404,129,152],[631,406,122,150],[756,406,142,150]] ,
+"hurt":[[18,592,106,140],[134,586,114,146],[251,586,116,146]] ,
+"special":[[157,753,95,125],[313,750,107,131],[476,748,115,125],[645,742,123,127]]} ,
+"rochinha_sheet":{"idle":[[24,13,105,168],[155,14,100,166]] ,
+"walk":[[542,13,112,167],[667,13,79,167],[773,14,89,167],[876,13,94,167]] ,
+"jump":[[452,220,114,145],[587,213,104,130],[715,206,121,148],[848,213,121,144]] ,
+"attack":[[242,402,117,157],[362,402,140,157],[495,402,132,157],[627,401,125,157],[759,404,149,154]] ,
+"hurt":[[18,593,101,142],[135,591,115,143],[250,593,118,142]] ,
+"special":[[179,749,132,131],[332,757,165,123],[517,756,174,124],[707,755,202,125]]} ,
+"pedro_sheet":{"idle":[[29,11,93,170],[157,11,93,169]] ,
+"walk":[[544,11,106,167],[668,11,75,169],[776,12,83,168],[873,11,93,166]] ,
+"jump":[[452,219,107,150],[593,213,93,125],[721,201,100,150],[848,211,101,144]] ,
+"attack":[[238,405,116,152],[357,404,138,154],[490,407,122,151],[624,407,127,151],[762,406,135,150]] ,
+"hurt":[[23,598,93,139],[139,593,105,144],[259,598,111,137]] ,
+"special":[[266,766,207,110],[491,766,255,109],[763,766,275,108],[1047,770,243,105]]} ,
+"take_sheet":{"idle":[[25,12,108,165],[156,11,105,168]] ,
+"walk":[[548,9,111,172],[675,10,93,171],[793,9,105,174],[905,11,105,175]] ,
+"jump":[[430,216,119,153],[565,200,113,136],[711,200,117,148],[847,204,126,146]] ,
+"attack":[[237,393,128,159],[356,393,147,159],[480,393,139,160],[615,393,159,159],[767,393,154,160]] ,
+"hurt":[[15,591,110,142],[125,581,118,148],[247,587,129,144]] ,
+"special":[[253,742,163,142],[435,742,259,142],[710,744,256,140],[982,746,229,138]]} ,
+"plinio_sheet":{"idle":[[44,8,85,144],[187,8,86,143]] ,
+"walk":[[598,7,89,144],[738,7,80,145],[862,7,81,144],[968,8,106,143]] ,
+"jump":[[599,180,103,123],[750,167,101,130],[907,162,101,135],[1058,167,98,136]] ,
+"attack":[[353,320,115,129],[499,321,161,128],[669,321,130,128],[846,321,123,128],[1016,320,141,129]] ,
+"hurt":[[44,457,104,121],[194,456,124,122],[346,452,129,126]] ,
+"special":[[302,593,198,127],[520,593,211,127],[747,592,240,127],[1020,592,245,127]]}};
+function buildHeroMap(key) {
+  return Object.fromEntries(Object.entries(heroFrames[key]).map(([pose,boxes])=>[pose,
+    boxes.map(([x,y,w,h])=>({x,y,w,h}))]));
 }
 
 function buildCapangasMap(img) {
-  const rows = [];
-  const rowCount = 7;
-  const rowSpan = 1 / rowCount;
-  for (let r = 0; r < rowCount; r++) {
-    const ry = r * rowSpan + rowSpan * 0.08;
-    const rh = rowSpan * 0.82;
-    rows.push({
-      idle: [normBox(img, 0.022, ry, 0.068, rh), normBox(img, 0.102, ry, 0.068, rh)],
-      walk: [normBox(img, 0.182, ry, 0.068, rh), normBox(img, 0.262, ry, 0.068, rh), normBox(img, 0.342, ry, 0.068, rh)],
-      attack: [normBox(img, 0.424, ry, 0.078, rh), normBox(img, 0.512, ry, 0.078, rh), normBox(img, 0.600, ry, 0.082, rh)],
-      hurt: [normBox(img, 0.696, ry, 0.074, rh), normBox(img, 0.780, ry, 0.074, rh)],
-      dead: [normBox(img, 0.872, ry + rh * 0.22, 0.092, rh * 0.74)]
-    });
-  }
-  return rows;
+  return [[[38,4,99,110],[174,4,88,109],[296,7,82,105],[414,5,79,106],[535,10,85,101],[644,12,70,98],[734,12,69,97],[830,12,61,98],[919,13,64,97],[1005,15,98,96],[1115,12,95,100]],
+    [[43,128,77,100],[181,128,73,101],[299,129,73,100],[419,129,72,99],[550,128,68,99],[650,129,63,97],[739,129,63,98],[829,134,65,93],[929,131,86,96],[1037,131,91,96],[1140,131,97,96]],
+    [[39,236,90,106],[176,237,80,104],[305,240,68,100],[418,240,65,99],[543,241,63,98],[645,240,62,98],[741,241,61,97],[831,241,59,97],[926,240,64,98],[1041,241,87,98],[1153,241,90,98]],
+    [[38,346,99,98],[175,348,88,96],[302,349,77,94],[419,349,77,91],[534,353,68,86],[626,354,66,85],[716,354,64,85],[801,354,67,85],[895,354,66,85],[995,349,109,94],[1127,349,112,92]],
+    [[36,453,84,79],[176,453,76,78],[304,455,70,76],[420,455,66,75],[529,455,63,75],[622,456,63,74],[719,456,61,74],[812,456,65,74],[908,456,70,74],[1019,456,88,74],[1137,456,91,74]],
+    [[39,543,75,84],[177,543,79,84],[299,543,74,82],[416,544,67,79],[515,544,68,79],[616,545,66,78],[713,545,67,78],[812,545,70,78],[917,545,62,78],[1015,544,97,79],[1139,544,103,79]],
+    [[34,633,80,88],[166,633,83,88],[289,632,81,89],[406,634,77,86],[514,635,74,84],[618,636,70,83],[718,636,66,83],[815,636,69,83],[911,635,72,84],[1010,635,106,84],[1133,637,105,82]]].map(row => {
+    const f = row.map(([x,y,w,h]) => normBox(img,(x-1)/2172,(y-1)/724,(w+2)/2172,(h+2)/724));
+    return {idle:f.slice(0,2),walk:f.slice(2,7),attack:f.slice(8,11),hurt:[f[7]],dead:[f[7]]};
+  });
 }
-
 function buildBossesMap(img) {
-  const rowSpan = 1 / 6;
-  const makeSlot = (slotIdx) => {
-    const ry = slotIdx * rowSpan + rowSpan * 0.07;
-    const rh = rowSpan * 0.84;
-    return {
-      idle: [normBox(img, 0.025, ry, 0.078, rh), normBox(img, 0.115, ry, 0.078, rh)],
-      walk: [normBox(img, 0.205, ry, 0.078, rh), normBox(img, 0.295, ry, 0.078, rh), normBox(img, 0.385, ry, 0.078, rh)],
-      attack: [normBox(img, 0.475, ry, 0.088, rh), normBox(img, 0.57, ry, 0.088, rh), normBox(img, 0.665, ry, 0.092, rh)],
-      hurt: [normBox(img, 0.77, ry, 0.082, rh)],
-      dead: [normBox(img, 0.87, ry + rh * 0.24, 0.098, rh * 0.72)]
-    };
-  };
-  return [0, 1, 2, 3, 4, 5].map(makeSlot);
+  return [[[30,11,98,118],[158,11,94,118],[284,11,99,118],[421,11,90,117],[562,11,74,114],[675,13,89,115],[784,12,96,110],[896,15,112,107],[1011,17,118,106],[1131,18,116,104],[1256,1,190,121]],
+    [[28,136,99,134],[165,137,88,133],[292,148,81,122],[409,148,83,119],[515,144,74,123],[605,147,85,118],[698,148,79,119],[798,146,107,122],[925,144,117,123],[1059,147,120,122],[1207,147,101,123]],
+    [[29,278,83,104],[151,278,83,104],[286,280,78,101],[401,283,74,98],[503,282,79,97],[614,283,70,99],[694,283,72,96],[786,283,66,96],[865,284,54,95],[939,283,76,96],[1027,283,73,96]],
+    [[25,388,95,110],[151,388,93,110],[280,388,89,109],[410,398,74,96],[519,398,77,97],[624,397,71,98],[723,398,69,98],[811,397,76,97],[911,397,92,99],[1010,397,111,97],[1126,401,97,94]],
+    [[32,505,77,105],[154,505,77,105],[281,505,80,105],[400,508,68,98],[509,507,68,98],[617,506,73,102],[709,507,74,101],[803,508,74,101],[900,510,95,99],[1005,513,90,95],[1114,507,92,100]],
+    [[23,615,84,107],[147,615,83,107],[266,618,78,104],[379,625,73,94],[480,620,80,100],[591,621,71,98],[698,621,69,98],[794,619,82,101],[903,621,94,98],[1012,622,86,97],[1118,623,97,96]]].map(row => {
+    const f = row.map(([x,y,w,h]) => normBox(img,(x-1)/2172,(y-1)/724,(w+2)/2172,(h+2)/724));
+    return {idle:f.slice(0,2),walk:f.slice(2,7),attack:f.slice(8,11),hurt:[f[7]],dead:[f[7]]};
+  });
 }
-
 function loadCandidateSequence(item, idx = 0) {
   if (idx >= item.candidates.length) return;
   const img = new Image();
@@ -475,9 +445,7 @@ function loadCandidateSequence(item, idx = 0) {
       Assets.bossMap = buildBossesMap(img);
     } else {
       Assets.sheets[item.key] = img;
-      Assets.animations[item.key] = item.key === 'plinio_sheet'
-        ? buildPlinioAnimations(img)
-        : buildPedroStyleAnimations(img);
+      Assets.animations[item.key] = buildHeroMap(item.key);
     }
 
     const st = document.getElementById('load-status');
@@ -630,6 +598,13 @@ const SocketMP = {
     });
 
     sock.on('disconnect', () => {
+      if (Game.running && gameMode === '2p') {
+        Game.running = false;
+        cancelAnimationFrame(frameId);
+        applyTouchVisibility();
+        document.getElementById('exit-room').hidden = true;
+        document.getElementById('select-screen').classList.remove('hidden');
+      }
       this.connected = false;
       this.isHost = false;
       this.isReady = false;
@@ -639,9 +614,17 @@ const SocketMP = {
       this.updateLobbyUI();
       renderCharCards();
       this.setStatus('DESCONECTADO DO SERVIDOR SOCKET.IO');
+      refreshRooms();
     });
 
-    sock.on('joined_room', ({ roomId, slot, isHost, playerId }) => {
+    sock.on('joined_room', ({ roomId, slot, isHost, playerId, ticket, edition, seat }) => {
+      try {
+        const data = JSON.stringify({ticket,edition,seat});
+        sessionStorage.setItem('take.room.'+roomId,data);
+        localStorage.setItem('take.room.'+roomId,data);
+      } catch {}
+      document.getElementById('exit-room').textContent = '◀ SALAS • '+roomId;
+      this.ticket = ticket;
       this.intent = 'join';
       document.getElementById('mp-room-input').value = roomId;
       this.roomId = roomId;
@@ -655,6 +638,7 @@ const SocketMP = {
     sock.on('room_error', msg => {
       this.socket.disconnect();
       this.setStatus(msg);
+      refreshRooms();
     });
 
     sock.on('room_full', ({ roomId, maxPlayers }) => {
@@ -690,6 +674,15 @@ const SocketMP = {
       if (me && Game.running && gameMode === '2p') {
         const ids = new Set(this.playersInRoom.map(p => p.id));
         Game.players = Game.players.filter(p => ids.has(p.socketId));
+        for (const rp of this.playersInRoom) {
+          let p = Game.players.find(v=>v.socketId===rp.id);
+          if (!p) {
+            p = createPlayerEntity(rp.confirmedHeroIdx ?? rp.draftHeroIdx ?? 0,rp.slot,Game.cameraX+160,420);
+            p.socketId=rp.id;
+            Game.players.push(p);
+          }
+          Object.assign(p,{label:rp.label,slot:rp.slot,color:rp.color});
+        }
       }
       if (me) {
         this.mySlot = me.slot;
@@ -709,6 +702,16 @@ const SocketMP = {
       renderCharCards();
     });
 
+    sock.on('resume_match', ({players, stage, states, pickups, bombs}) => {
+      startGame(true,players);
+      Object.assign(Game,stage,{activeCutscene:null,pickups,bombs});
+      for (const player of Game.players) {
+        const saved = states[player.socketId];
+        if (saved) Object.assign(player, saved, {state:'idle',z:0});
+        player.x = Math.min(Game.cameraX+900, Math.max(Game.cameraX+60,player.x));
+      }
+      preloadStreet(Math.floor(Game.cameraX/CHUNK_WIDTH));
+    });
     sock.on('match_start', ({ players, matchPlayerCount }) => {
       if (Array.isArray(players)) {
         this.playersInRoom = players;
@@ -881,7 +884,7 @@ const SocketMP = {
         }
       }
 
-      if (Array.isArray(pickups) && !this.isHost) {
+      if (Array.isArray(pickups)) {
         Game.pickups = pickups;
       }
       if (Array.isArray(bombs) && !this.isHost) {
@@ -945,7 +948,7 @@ const SocketMP = {
   joinCurrentRoom() {
     if (!this.socket || !this.socket.connected) return;
     this.isReady = false;
-    this.socket.emit('join_room', { roomId: this.roomId, intent: this.intent });
+    this.socket.emit('join_room', { roomId: this.roomId, intent: this.intent, ticket: this.ticket });
   },
 
   sendSelectedHero(heroIdx) {
@@ -1006,6 +1009,7 @@ const SocketMP = {
         document.getElementById('mp-create').textContent = joined ? 'SAIR DA SALA' : '+ CRIAR SALA';
         document.getElementById('btn-mp-connect').classList.toggle('hidden', joined);
         readyBtn.disabled = !joined;
+        document.getElementById('online-list').hidden = joined;
       } else {
         document.getElementById('char-grid').classList.remove('hidden');
         bottomStartBtn.classList.remove('hidden');
@@ -1106,20 +1110,42 @@ const SocketMP = {
 
     this.socket.emit('game_state_sync', {
       cameraX: Game.cameraX,
-      cameraLocked: Game.cameraLocked,
-      currentWave: Game.currentWave,
-      bossDefeated: Game.bossDefeated,
-      defeatedBossCount: Game.defeatedBossCount,
-      santanderUnlocked: Game.santanderUnlocked,
-      score: Game.score,
+
       leadX
     });
   }
 };
 
+function savedRoom(id) {
+  try { return JSON.parse(sessionStorage.getItem('take.room.'+id) || localStorage.getItem('take.room.'+id)) || {}; } catch { return {}; }
+}
+const directory = document.getElementById('room-directory');
+async function refreshRooms() {
+  if (gameMode !== '2p' || SocketMP.connected || document.getElementById('select-screen').classList.contains('hidden')) return;
+  try {
+    const response = await fetch('/rooms-online',{cache:'no-store'});
+    if (!response.ok) throw Error();
+    const rooms = await response.json();
+    directory.replaceChildren();
+    if (!rooms.length) directory.textContent='NENHUMA SALA ABERTA • CRIE A PRIMEIRA';
+    for (const r of rooms) {
+      const mine = savedRoom(r.id);
+      const back = r.started && mine.edition === r.edition && mine.ticket && r.reserved.includes(mine.seat);
+      const button = document.createElement('button');
+      button.disabled = r.count>=5 || (r.started && !back);
+      const status = r.count>=5 ? 'LOTADA' : back ? 'RETOMAR' : r.started ? 'EM PARTIDA' : 'ENTRAR';
+      button.textContent = 'SALA '+r.id+'   •   '+r.count+'/5   •   BG '+r.bg+'/12   •   '+status;
+      button.onclick = () => {document.getElementById('mp-room-input').value = r.id; openLobby(false);};
+      directory.appendChild(button);
+    }
+  } catch {directory.textContent='ATUALIZANDO SALAS…';}
+}
+setInterval(refreshRooms,4000);
 function leaveLobby() {
   SocketMP.socket?.disconnect();
   SocketMP.socket = null;
+  refreshRooms();
+  setTimeout(refreshRooms,500);
   document.getElementById('mp-room-input').value = '';
   SocketMP.updateLobbyUI();
   SocketMP.setStatus('CRIE UMA SALA OU DIGITE O CÓDIGO DE UM AMIGO.');
@@ -1127,7 +1153,8 @@ function leaveLobby() {
 function openLobby(create) {
   const input = document.getElementById('mp-room-input');
   if (create && SocketMP.connected && SocketMP.playersInRoom.length) return leaveLobby();
-  if (create) input.value = Math.floor(Math.random()*36**6).toString(36).padStart(6,'0').toUpperCase();
+  if (create) input.value = '0';
+  SocketMP.ticket = create ? null : savedRoom(input.value.trim()).ticket;
   if (!input.value.trim()) return SocketMP.setStatus('DIGITE O CÓDIGO DA SALA.');
   SocketMP.intent = create ? 'create' : 'join';
   SocketMP.setStatus('CONECTANDO...');
@@ -1579,7 +1606,7 @@ function buildStageWaves(playerCount = 1) {
     ]
   });
 
-  return waves;
+  return waves.sort((a,b) => a.triggerX - b.triggerX);
 }
 
 function buildLocalPickups() {
@@ -1778,6 +1805,8 @@ function startGame(fromMatchStartEvent = false, rosterPlayers = null) {
     floatingTexts: []
   };
 
+  document.getElementById('btn-restart').textContent = gameMode === '2p' ? 'VOLTAR ÀS SALAS' : 'MENU PRINCIPAL';
+  document.getElementById('exit-room').hidden = gameMode !== '2p';
   triggerCutscene('stage_start', 'FASE 1 — RUA DOS BANCOS (BG 1 A BG 12)', 'DERROTE OS 6 CHEFES E CHEGUE AO SANTANDER NO BG 12');
 
   document.getElementById('select-screen').classList.add('hidden');
@@ -1790,7 +1819,17 @@ function startGame(fromMatchStartEvent = false, rosterPlayers = null) {
 }
 
 document.getElementById('btn-start-fight').onclick = () => startGame(false);
+function showServers() {
+  Game.running=false;
+  cancelAnimationFrame(frameId);
+  applyTouchVisibility();
+  document.getElementById('exit-room').hidden=true;
+  document.getElementById('end-screen').classList.add('hidden');
+  handleMenuAction('2p');
+}
+document.getElementById('exit-room').onclick = showServers;
 document.getElementById('btn-restart').onclick = () => {
+  if (gameMode === '2p') return showServers();
   MusicFX.playIntro();
   document.getElementById('end-screen').classList.add('hidden');
   document.getElementById('title-screen').classList.remove('hidden');
@@ -2052,6 +2091,8 @@ function update() {
   const alivePlayers = Game.players.filter(p => p.lives > 0);
   if (alivePlayers.length === 0) {
     Game.running = false;
+    document.getElementById('exit-room').hidden = true;
+    if (gameMode === '2p') SocketMP.socket?.emit('finish_room');
     applyTouchVisibility();
     MusicFX.playIntro();
     document.getElementById('end-title').textContent = 'GAME OVER';
@@ -2137,7 +2178,7 @@ function update() {
             dropProgress: s.isBoss ? 0 : 1,
             landed: !s.isBoss,
             unlockDoorOnClear: !!wave.unlockDoor,
-            x: s.x,
+            x: Math.min(wave.lockX+905-(idx%4)*37, Math.max(wave.lockX+55+(idx%4)*37, s.x)),
             y: Math.max(LANE_TOP, Math.min(LANE_BOTTOM, s.y)),
             z: s.isBoss ? 320 : 0,
             facing: s.entrySide === 'left' ? 1 : -1,
@@ -2191,6 +2232,8 @@ function update() {
   const pressEnter = Keys['KeyE'] || Keys['Enter'];
   if (canFinishAtSantander && alivePlayers.some(p => Math.abs(p.x - DOOR_X) <= 135 && p.y <= 445) && pressEnter) {
     Game.running = false;
+    document.getElementById('exit-room').hidden = true;
+    if (gameMode === '2p') SocketMP.socket?.emit('finish_room');
     applyTouchVisibility();
     setPradoUnlocked(true);
     AudioFX.unlock();
@@ -2221,6 +2264,7 @@ function update() {
     });
   } else {
     Game.enemies.forEach((en, enIdx) => {
+      if (Game.cameraLocked) en.x = Math.max(Game.cameraX+44,Math.min(Game.cameraX+916,en.x));
       en.animTick++;
       en.z = en.isBoss && !en.landed ? Math.round((1 - (en.dropProgress || 0)) * 320) : 0;
 
