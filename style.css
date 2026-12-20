@@ -446,4 +446,12 @@ body {
   .action-pad {
     gap: 6px;
   }
-} 
+} #select-screen {justify-content:flex-start;touch-action:pan-y}
+#select-screen > * {flex-shrink:0}
+#select-screen .arcade-header {margin-top:auto}
+#select-screen .action-bar {margin-bottom:auto}
+#mp-lobby-bar {flex-direction:column;align-items:center}
+.mp-room-row,.mp-lobby-actions {justify-content:center}
+#mp-room-input {font:bold 18px monospace; width:155px;text-align:center;text-transform:uppercase}
+#btn-mp-host-start:enabled {background:#56f6a7;color:#091124;border-color:white}
+#mp-lobby-bar button:disabled {opacity:.7;cursor:not-allowed}

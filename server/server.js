@@ -655,8 +655,11 @@ setInterval(() => {
 io.on('connection', (socket) => {
   let currentRoomId = null;
 
-  socket.on('join_room', ({ roomId }) => {
+  socket.on('join_room', ({ roomId, intent }) => {
     const cleanRoom = String(roomId || 'SANTANDER01').trim().toUpperCase().slice(0, 12) || 'SANTANDER01';
+    if (intent === 'create' && rooms.has(cleanRoom)) return socket.emit('room_error', 'CÓDIGO EM USO. CLIQUE EM CRIAR SALA NOVAMENTE.');
+    if (intent === 'join' && !rooms.has(cleanRoom)) return socket.emit('room_error', 'SALA NÃO ENCONTRADA. CONFIRA O CÓDIGO.');
+    if (intent === 'join' && rooms.get(cleanRoom).started) return socket.emit('room_error', 'PARTIDA EM ANDAMENTO. CRIE OUTRA SALA.');
     const room = getOrCreateRoom(cleanRoom);
 
     const existingIndex = room.players.findIndex((p) => p.id === socket.id);

@@ -642,6 +642,8 @@ const SocketMP = {
     });
 
     sock.on('joined_room', ({ roomId, slot, isHost, playerId }) => {
+      this.intent = 'join';
+      document.getElementById('mp-room-input').value = roomId;
       this.roomId = roomId;
       this.mySlot = slot;
       this.myId = playerId || sock.id;
@@ -650,7 +652,13 @@ const SocketMP = {
       this.updateLobbyUI();
     });
 
+    sock.on('room_error', msg => {
+      this.socket.disconnect();
+      this.setStatus(msg);
+    });
+
     sock.on('room_full', ({ roomId, maxPlayers }) => {
+      this.socket.disconnect();
       this.setStatus(`SALA ${roomId} LOTADA (MÁX. ${maxPlayers || 5} JOGADORES)`);
     });
 
@@ -937,7 +945,7 @@ const SocketMP = {
   joinCurrentRoom() {
     if (!this.socket || !this.socket.connected) return;
     this.isReady = false;
-    this.socket.emit('join_room', { roomId: this.roomId });
+    this.socket.emit('join_room', { roomId: this.roomId, intent: this.intent });
   },
 
   sendSelectedHero(heroIdx) {
@@ -984,18 +992,22 @@ const SocketMP = {
     }
 
     if (hostStartBtn) {
-      hostStartBtn.classList.toggle('hidden', !this.isHost);
+      hostStartBtn.classList.remove('hidden');
+      hostStartBtn.textContent = this.connected && !this.isHost ? 'AGUARDANDO P1' : 'INICIAR PARTIDA ▶';
       hostStartBtn.disabled = !(this.connected && this.isHost && this.canHostStart);
     }
 
     if (bottomStartBtn) {
       if (gameMode === '2p') {
-        bottomStartBtn.classList.toggle('hidden', !this.isHost);
-        bottomStartBtn.disabled = !(this.connected && this.isHost && this.canHostStart);
-        bottomStartBtn.textContent = this.canHostStart
-          ? 'INICIAR FASE (P1) ▶'
-          : 'AGUARDANDO 1+ PRONTO';
+        bottomStartBtn.classList.add('hidden');
+        const joined = this.connected && this.playersInRoom.some(p => p.id === this.myId);
+        document.getElementById('char-grid').classList.toggle('hidden', !joined);
+        document.getElementById('mp-room-input').readOnly = joined;
+        document.getElementById('mp-create').textContent = joined ? 'SAIR DA SALA' : '+ CRIAR SALA';
+        document.getElementById('btn-mp-connect').classList.toggle('hidden', joined);
+        readyBtn.disabled = !joined;
       } else {
+        document.getElementById('char-grid').classList.remove('hidden');
         bottomStartBtn.classList.remove('hidden');
         bottomStartBtn.disabled = false;
         bottomStartBtn.textContent = 'INICIAR FASE 1 ▶';
@@ -1013,14 +1025,14 @@ const SocketMP = {
         })
         .join(' • ');
 
-      detailsEl.textContent = `SALA ${roomId} • VOCÊ: ${myTag} • JOGADORES: ${playerCount}/${maxPlayers} • PRONTOS: ${this.readyCount}${listText ? ' • ' + listText : ''}`;
+      detailsEl.textContent = !this.connected ? "" : `SALA ${roomId} • VOCÊ: ${myTag} • JOGADORES: ${playerCount}/${maxPlayers} • PRONTOS: ${this.readyCount}${listText ? ' • ' + listText : ''}`;
     }
 
     if (this.connected) {
       if (!this.canHostStart) {
         this.setStatus(
           this.isHost
-            ? `SALA ${roomId} • VOCÊ É ${myTag} • MARQUE PRONTO OU AGUARDE 1+ PLAYER FICAR PRONTO`
+            ? `SALA ${roomId} • VOCÊ É ${myTag} • ESCOLHA UM HERÓI E CLIQUE EM ESTOU PRONTO`
             : `SALA ${roomId} • VOCÊ É ${myTag} • ESCOLHA SEU HERÓI E CLIQUE ESTOU PRONTO`
         );
       } else if (this.isHost) {
@@ -1105,7 +1117,24 @@ const SocketMP = {
   }
 };
 
-document.getElementById('btn-mp-connect').onclick = () => SocketMP.connect();
+function leaveLobby() {
+  SocketMP.socket?.disconnect();
+  SocketMP.socket = null;
+  document.getElementById('mp-room-input').value = '';
+  SocketMP.updateLobbyUI();
+  SocketMP.setStatus('CRIE UMA SALA OU DIGITE O CÓDIGO DE UM AMIGO.');
+}
+function openLobby(create) {
+  const input = document.getElementById('mp-room-input');
+  if (create && SocketMP.connected && SocketMP.playersInRoom.length) return leaveLobby();
+  if (create) input.value = Math.floor(Math.random()*36**6).toString(36).padStart(6,'0').toUpperCase();
+  if (!input.value.trim()) return SocketMP.setStatus('DIGITE O CÓDIGO DA SALA.');
+  SocketMP.intent = create ? 'create' : 'join';
+  SocketMP.setStatus('CONECTANDO...');
+  SocketMP.connect();
+}
+document.getElementById('mp-create').onclick = () => openLobby(true);
+document.getElementById('btn-mp-connect').onclick = () => openLobby(false);
 document.getElementById('btn-mp-ready').onclick = () => SocketMP.toggleReady();
 document.getElementById('btn-mp-host-start').onclick = () => SocketMP.hostStartMatch();
 
@@ -1133,10 +1162,9 @@ function handleMenuAction(action) {
 
     if (action === '2p') {
       lobbyBar.classList.remove('hidden');
-      document.getElementById('select-title').textContent = 'MULTIPLAYER — PAREAMENTO SOCKET.IO';
-      document.getElementById('select-subtitle').textContent = 'ESCOLHA E CLIQUE "ESTOU PRONTO" • SÓ P1 INICIA QUANDO 1+ PLAYER ESTIVER PRONTO';
-      SocketMP.updateLobbyUI();
-      SocketMP.connect();
+      document.getElementById('select-title').textContent = 'MULTIPLAYER';
+      document.getElementById('select-subtitle').textContent = 'P1 CRIA A SALA E ENVIA O CÓDIGO AOS AMIGOS';
+      leaveLobby();
     } else {
       lobbyBar.classList.add('hidden');
       document.getElementById('select-title').textContent = 'ESCOLHA SEU PERSONAGEM';
@@ -1198,6 +1226,7 @@ document.getElementById('btn-back-title').onclick = () => {
 };
 
 document.getElementById('btn-back-from-select').onclick = () => {
+  if (gameMode === '2p') leaveLobby();
   AudioFX.menuMove();
   MusicFX.playIntro();
   document.getElementById('select-screen').classList.add('hidden');

@@ -18,7 +18,7 @@
       <div class="logo-box">
         <div class="logo-tag">ARCADE EDITION 16-BIT</div>
         <h1 class="main-logo">TAKE<br><span>ADVENTURE</span></h1>
-        <p class="logo-sub">- VERSION 1.1</p>
+        <p class="logo-sub">- VERSION 1.1.1</p>
       </div>
 
       <div class="main-menu" id="main-menu">
@@ -71,17 +71,16 @@
 
       <div id="mp-lobby-bar" class="mp-lobby-bar hidden">
         <div class="mp-room-row">
-          <label for="mp-server-input">SERVIDOR:</label>
-          <input id="mp-server-input" type="text" value="" />
-          <label for="mp-room-input">SALA:</label>
-          <input id="mp-room-input" type="text" value="SANTANDER01" maxlength="12" />
-          <button id="btn-mp-connect" type="button" class="arcade-btn secondary">PAREAR SALA</button>
+          <button id="mp-create" type="button" class="arcade-btn primary">+ CRIAR SALA</button>
+          <label for="mp-room-input">CÓDIGO</label>
+          <input id="mp-room-input" type="text" placeholder="Ex. ABC123" maxlength="12" autocomplete="off" />
+          <button id="btn-mp-connect" type="button" class="arcade-btn secondary">ENTRAR COM CÓDIGO</button>
         </div>
         <div id="mp-status-text" class="mp-status">AGUARDANDO PAREAMENTO...</div>
         <div id="mp-lobby-details" class="mp-lobby-details">SALA SANTANDER01 • JOGADORES: 0/5 • ANFITRIÃO: P1</div>
         <div class="mp-lobby-actions">
           <button id="btn-mp-ready" type="button" class="arcade-btn primary">ESTOU PRONTO</button>
-          <button id="btn-mp-host-start" type="button" class="arcade-btn primary hidden">INICIAR PARTIDA (P1)</button>
+          <button id="btn-mp-host-start" type="button" class="arcade-btn primary" disabled>INICIAR PARTIDA ▶</button>
         </div>
       </div>
 
